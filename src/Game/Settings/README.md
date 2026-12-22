@@ -52,14 +52,15 @@ into the picked language at once.
 `SaveService` with its own path, loaded once in the `GameLevel` constructor (fresh when there
 is no file). The module does no file I/O: `SettingsService` calls `ISettingsStore.Save()`,
 implemented by the adapter [SettingsFileStore](../Level/Adapter/SettingsFileStore.cs). A failed
-settings write is not reported — losing a setting is harmless. Adding a setting = a property on
+settings write is not shown to the player — losing a setting is harmless — but it is logged
+(`GD.PushError` with the reason): the choice holds until the game is closed and is gone after. Adding a setting = a property on
 `SettingsState` + a method on the service + a row in the UI.
 
 ## Module files
 
 | File | Layer | What it does |
 |------|-------|--------------|
-| [Enum/DisplayMode.cs](Enum/DisplayMode.cs) | Enum | windowed / fullscreen (saved as a number) |
+| [Enum/DisplayMode.cs](Enum/DisplayMode.cs) | Enum | windowed / fullscreen (saved by name; a number of an older file is still read) |
 | [Domain/Resolution.cs](Domain/Resolution.cs) | Domain | width × height, aspect name ("16:9") |
 | [Domain/Language.cs](Domain/Language.cs) | Domain | locale code, the name in that language, decimal separator |
 | [Domain/SettingsState.cs](Domain/SettingsState.cs) | Domain | display mode, window width / height, language code; setters notify |

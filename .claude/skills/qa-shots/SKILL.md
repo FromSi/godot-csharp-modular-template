@@ -1,6 +1,6 @@
 ---
 name: qa-shots
-description: Take screenshots of the running game at real window sizes by a scripted scenario (menu, settings, game screen, any state) without touching the player's data or leaving code behind. Use after any visible UI change, to check a screen in both languages, or to refresh the README screenshot.
+description: Take screenshots of the running game at real window sizes by a scripted scenario (menu, settings, game screen, any state) and time it (a frame, each first time), without touching the player's data or leaving code behind. Use after any visible UI change, to check a screen in both languages, to refresh the README screenshot, to measure what a change costs, or to write a golden save file.
 ---
 
 # QA screenshots
@@ -162,6 +162,79 @@ public partial class GameLevel
 - A **broken save file**: write garbage to it in a step, then press Continue —
   `File.WriteAllText(ProjectSettings.GlobalizePath(SavePath), "{ broken")` (`SavePath` is
   `GameLevel`'s; the folder exists after the first good save).
+
+## Timing
+
+[tools/qa/scenarios/perf.cs.txt](../../../tools/qa/scenarios/perf.cs.txt) measures what a frame costs and what
+every "first time" costs: New Game, a cold and a warm Continue, the first and the next saves, the return to the
+menu. Vsync is off, so a frame's time is its real cost. Two runs into one folder — the second finds the save of
+the first and continues it cold:
+
+```bash
+QA_OUT=<folder> tools/qa/shots.sh perf "1920x1080"      # no save yet: New Game
+QA_OUT=<folder> tools/qa/shots.sh perf "1920x1080"      # the first run's save: a cold Continue
+```
+
+- `QA: call | <what> | <ms>` is the call's own time on the main thread; `QA: phase | <what> | … max …` the frames
+  after it — a phase's max frame holds the call and what it left to the first draw. `Timed(after, name, action)`
+  and `Phase(after, name)` are the scenario's own helpers.
+- **Compare with [tools/qa/perf-baseline.md](../../../tools/qa/perf-baseline.md)**: the same scenario before and
+  after the change, on the same machine. A change that adds a window, a shader, a texture or a saved state is
+  measured; the baseline is rewritten with the new numbers when they are meant to stay.
+- **One run is noisy**: a first time may come out twice as long once in a few runs. Measure a cold entry three
+  times (three fresh folders) and compare what repeats.
+- A new window of the game gets a `Timed` / `Phase` pair there for its first opening and its second.
+- The first times are cut by the warm-ups under the menu (`CodeWarmUp`, `SaveWarmUp`, `ShaderWarmUp`,
+  `ArtLoader`) — the table at the end of the baseline says which cost has which cure.
+
+## A golden save file
+
+`tests/Game.Tests/Level/Saves/` holds files written by the game; `SaveCompatibilityTests` load them with the
+real types, so a change that breaks the saves players have fails there. A new file (a format changed on purpose,
+a new saved state) is written by a scenario — never by hand, and an old file is never edited. The state is set
+and the file saved and copied out **in one step**: between steps the game goes on changing its states.
+
+```csharp
+using Game.Game.Common.Service;
+using Game.Game.Settings.Domain;
+using Game.Game.Settings.Enum;
+using System.IO;
+using Godot;
+
+namespace Game.Game.Level;
+
+public partial class GameLevel
+{
+    partial void RunQaScenario()
+    {
+        Do(0.5, () =>
+        {
+            // Every slot filled: no default value, no empty list, no null — and every enum member worth pinning.
+            _idRepository.GetOne().Counter = 42;
+            _noteService.SetText("Note 2048, заметка");           // the example's state: your game's states here
+            Log($"game saved: {_saveService.Save()}");
+
+            var settings = _settingsRepository.GetOne();          // set by the properties: the window stays as it is
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            settings.WindowWidth = 1600;
+            settings.WindowHeight = 900;
+            settings.LanguageCode = "ru";
+            var slot = new StateSlot<SettingsState>(_settingsRepository, () => new SettingsState());
+            Log($"settings saved: {new SaveService(SettingsPath, _fileHandlerService, [slot]).Save()}");
+
+            var folder = System.Environment.GetEnvironmentVariable("QA_OUT")!;
+            File.Copy(ProjectSettings.GlobalizePath(SavePath), Path.Combine(folder, "game.save"), true);
+            File.Copy(ProjectSettings.GlobalizePath(SettingsPath), Path.Combine(folder, "settings.json"), true);
+        });
+        Quit(0.3);
+    }
+}
+```
+
+Run it once (`QA_OUT=<folder> tools/qa/shots.sh <file> "1920x1080"`), read the two files (a debug build writes
+plain JSON), copy the one you need into `tests/Game.Tests/Level/Saves/` and assert its values in
+`SaveCompatibilityTests`. A file of an old form can only be written by the old code: write it **before** the
+change that alters the form.
 
 ## What reaches the controls
 

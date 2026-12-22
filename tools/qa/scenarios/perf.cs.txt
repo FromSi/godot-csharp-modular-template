@@ -1,0 +1,121 @@
+// The timing scenario: what a frame costs and what every "first time" costs (entering the game, the first save).
+// Vsync is off, so a frame's time is its real cost. Run it twice into one folder:
+//
+//   QA_OUT=<folder> tools/qa/shots.sh perf "1920x1080"      # no save yet: New Game
+//   QA_OUT=<folder> tools/qa/shots.sh perf "1920x1080"      # the save of the first run: a cold Continue
+//
+// It prints "QA: call | <what> | <ms>" (the call's own time on the main thread) and "QA: phase | <what> | …" (the
+// frames after it: a phase's max frame holds the call and what it left to the first draw). The numbers of the last
+// measured build are in tools/qa/perf-baseline.md — compare before saying a change made nothing slower.
+// It uses the menu's entries only, so it works for any game built on the template: add a Timed / Phase pair for each
+// window of your game (its first opening and its second).
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Godot;
+
+namespace Game.Game.Level;
+
+public partial class GameLevel
+{
+    private readonly List<double> _perfFrames = [];
+    private string _perfPhase = "";
+    private ulong _perfLastFrame;
+    private long _perfPhaseBytes;
+    private int[] _perfPhaseGc = [0, 0, 0];
+
+    partial void RunQaScenario()
+    {
+        var hasSave = _saveService.CanLoad();
+
+        Do(0.0, () =>
+        {
+            DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            Engine.MaxFps = 0;
+            GetTree().ProcessFrame += PerfFrame;
+            Log($"menu shown {Time.GetTicksMsec()} ms after the engine started; a save to continue: {hasSave}");
+        });
+        Do(0.1, () => Mouse(new Vector2(640, 700)));
+        Phase(0.5, "menu");
+
+        if (hasSave)
+        {
+            Timed(1.5, "ContinueGame (cold)", () => ContinueGame());
+            Phase(0.0, "continue (cold), first frames");
+        }
+        else
+        {
+            Timed(1.5, "StartNewGame (cold)", StartNewGame);
+            Phase(0.0, "new game, first frames");
+        }
+
+        Phase(1.0, "game screen, idle");
+        Phase(1.5, "saves");
+        Timed(0.1, hasSave ? "SaveGame (the first after Continue)" : "SaveGame (the first)", () => SaveGame());
+        Timed(0.3, "SaveGame (the second)", () => SaveGame());
+        Timed(0.3, "SaveGame (the third)", () => SaveGame());
+
+        Do(0.2, () =>
+        {
+            var path = ProjectSettings.GlobalizePath(SavePath);
+            Log($"save file: {new System.IO.FileInfo(path).Length} bytes");
+        });
+        Timed(0.3, "ReturnToMenu", () => ReturnToMenu());
+        Phase(0.0, "menu again");
+        Timed(0.8, "ContinueGame (warm)", () => ContinueGame());
+        Phase(0.0, "continue (warm), first frames");
+        Phase(1.5, "end");
+        Quit(0.2);
+    }
+
+    private void PerfFrame()
+    {
+        var now = Time.GetTicksUsec();
+
+        if (_perfLastFrame != 0 && _perfPhase != "")
+        {
+            _perfFrames.Add((now - _perfLastFrame) / 1000.0);
+        }
+
+        _perfLastFrame = now;
+    }
+
+    // Closes the phase that ran until now (prints its numbers) and opens the next.
+    private void Phase(double after, string name)
+    {
+        Do(after, () =>
+        {
+            if (_perfPhase != "" && _perfFrames.Count > 0)
+            {
+                var sorted = _perfFrames.OrderBy(time => time).ToList();
+                var bytes = GC.GetTotalAllocatedBytes(false) - _perfPhaseBytes;
+                var gc = Enumerable.Range(0, 3).Select(g => GC.CollectionCount(g) - _perfPhaseGc[g]).ToArray();
+
+                Log($"phase | {_perfPhase} | frames {sorted.Count} | avg {sorted.Average():F2} ms | p99 "
+                    + $"{sorted[(int)(sorted.Count * 0.99)]:F2} | max {sorted[^1]:F2} | over 16.7 ms "
+                    + $"{sorted.Count(time => time > 16.7)} | alloc {bytes / 1024.0 / sorted.Count:F1} KB/frame | gc "
+                    + $"{gc[0]}/{gc[1]}/{gc[2]} | draws "
+                    + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} | nodes "
+                    + $"{Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}");
+            }
+
+            _perfFrames.Clear();
+            _perfPhase = name;
+            _perfPhaseBytes = GC.GetTotalAllocatedBytes(false);
+            _perfPhaseGc = Enumerable.Range(0, 3).Select(GC.CollectionCount).ToArray();
+        });
+    }
+
+    // The call's own time on the main thread; the frames after it are the next phase's.
+    private void Timed(double after, string name, Action action)
+    {
+        Do(after, () =>
+        {
+            var watch = Stopwatch.StartNew();
+            action();
+            watch.Stop();
+            Log($"call | {name} | {watch.Elapsed.TotalMilliseconds:F1} ms");
+        });
+    }
+}

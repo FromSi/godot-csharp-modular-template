@@ -1,0 +1,11 @@
+[
+  {
+    "_cls": "SettingsState",
+    "_obj": {
+      "displayMode": "Fullscreen",
+      "windowWidth": 1600,
+      "windowHeight": 900,
+      "languageCode": "ru"
+    }
+  }
+]

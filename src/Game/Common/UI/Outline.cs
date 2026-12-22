@@ -45,9 +45,6 @@ public partial class Outline : Node2D
     // texture.
     private const int SizeStep = 32;
 
-    // How many drawn frames the warm-up's outline lives (WarmUp): baked and shown in the first, then freed.
-    private const int WarmUpFrames = 10;
-
     // Paints the copy white where the picture is at least about half opaque, clear elsewhere. A speck is not the
     // picture: a texel counts only with at least three such texels in the five by five round it (stray dots of ink
     // a few texels off the picture would get rings of their own).
@@ -300,9 +297,9 @@ public partial class Outline : Node2D
         Visible = false;
     }
 
-    // Shows one small outline under the parent (a node in the tree) for a few frames, then frees it, where something
-    // covers it (the main menu's screen): its shaders are compiled then, not when the first outline the player sees
-    // shows — a dropped frame there, a few the first time the game runs after an update.
+    // Shows one small outline under the parent (a node in the tree) for a few frames, where something covers it (the
+    // main menu's screen): its shaders are compiled then, not when the first outline the player sees shows
+    // (ShaderWarmUp).
     public static void WarmUp(Node parent)
     {
         var square = new Rect2(0, 0, 16, 16);
@@ -311,27 +308,7 @@ public partial class Outline : Node2D
             Position = new Vector2(32, 32),
         };
         outline.Set(OutlineStyle.Pulse, Colors.White);
-        parent.AddChild(outline);
-        var tree = outline.GetTree();
-        // Frames drawn, not processed: nothing is drawn (nor compiled) while the window is minimized.
-        var shownAt = Engine.GetFramesDrawn();
-
-        void Count()
-        {
-            if (Engine.GetFramesDrawn() - shownAt < WarmUpFrames && IsInstanceValid(outline))
-            {
-                return;
-            }
-
-            tree.ProcessFrame -= Count;
-
-            if (IsInstanceValid(outline))
-            {
-                outline.QueueFree();
-            }
-        }
-
-        tree.ProcessFrame += Count;
+        ShaderWarmUp.Show(parent, outline);
     }
 
     // Godot turns processing on when a node with _Process is ready: only while shown.

@@ -11,12 +11,13 @@ with plumbing.
 - 🧩 **Modular.** One folder per feature; add or remove without touching the rest.
 - 🧠 **Engine-free logic.** `Domain`/`Service` don't know Godot — test them without the editor.
 - 🎛️ **UI as code.** Built in C#, not `.tscn` — clean git diffs and real code review.
-- 💾 **Save system ready.** Main menu (Continue / New Game) + JSON saves written safely via a temp file, with a warning when a save fails; a new saved state is one line.
+- 💾 **Save system ready.** Main menu (Continue / New Game) + JSON saves written safely via a temp file (a save cut off mid-replace is still loaded), with a warning when a save fails; a new saved state is one line. Golden save files and a list of saved enum names fail a test when a change would break the saves players have.
 - 🖥️ **Settings.** Windowed / fullscreen (F11, Alt+Enter), window resolution and language, kept in their own file.
 - 🌍 **Localization.** English by default, Russian built in: texts are English in code, translated via `locale/ru.po` and switched at once in Settings (numbers take the language's decimal separator); tests catch an empty, duplicate or broken entry, a missing data text, a formal «вы» and prose that is not plain.
 - 🎨 **One look, one file.** Menu, settings and dialogs share a flat theme; colors and every frame come from `UITheme` — [change that file](src/Game/Common/README.md#the-look--uitheme) and the whole game follows.
 - 🧱 **Shared widgets.** Modal windows and a confirm dialog, themed buttons, a counter badge, sprite sheets, popup placement, a font-fitting label, floating texts, a GPU outline round any picture, a blurred backdrop, a HiDPI nine-patch, step progress, a "press here" pulse, a background texture loader — [the list](src/Game/Common/README.md#ui--shared-widgets-ui).
-- 📸 **QA screenshots.** `tools/qa/shots.sh` plays a scenario and saves the screens at real window sizes and in each language, with the player's data untouched and no code left behind; `tools/qa/readme.sh` refreshes the pictures below the same way.
+- ⚡ **No stutter on a first time.** The game's code, the save's JSON and a widget's shader warm up under the menu, so entering the game and the first save cost no dropped frame.
+- 📸 **QA screenshots and timing.** `tools/qa/shots.sh` plays a scenario and saves the screens at real window sizes and in each language, with the player's data untouched and no code left behind; the `perf` scenario times a frame and every first time against [a baseline](tools/qa/perf-baseline.md); `tools/qa/readme.sh` refreshes the pictures below the same way.
 - 🤖 **Built for AI agents.** `CLAUDE.md` + [skills](.claude/skills) so features land the same way every time.
 
 <table>

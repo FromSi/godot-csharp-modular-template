@@ -8,7 +8,11 @@ namespace Game.Game.Common.Service.FileHandler;
 /// <summary>
 /// Reads and writes one text file, encrypted in production. A write never damages the old file:
 /// it goes to <c>path.tmp</c>, is read back and compared, and only then replaces the file —
-/// a full disk or a crash mid-write leaves the previous file as it was.
+/// a full disk or a crash mid-write leaves the previous file as it was. The replacing itself is not one step
+/// everywhere (on Windows the old file is deleted, then the new one is moved): cut between the two, the checked
+/// <c>path.tmp</c> is all that is left — <see cref="LoadUnfinished"/> reads it and <see cref="FinishUnfinished"/>
+/// moves it into place (the caller's, once it has checked what it read: the next write starts by writing over
+/// <c>path.tmp</c>, the only copy).
 /// </summary>
 public abstract class FileHandlerService
 {
@@ -67,6 +71,19 @@ public abstract class FileHandlerService
         file.Dispose();
 
         return content;
+    }
+
+    // What a save that was cut off before its last step left: the content written and checked, not yet moved over
+    // the file. Null when there is none.
+    public string? LoadUnfinished(string path)
+    {
+        return Load(path + TempSuffix);
+    }
+
+    // The last step of that cut-off save: its content moved over the file (replacing one that does not load).
+    public FileError FinishUnfinished(string path)
+    {
+        return FileSystemService.Rename(path + TempSuffix, path);
     }
 
     private (FileError, IFileAccess?) OpenFileForWrite(string path, bool createDir)

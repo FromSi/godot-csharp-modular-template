@@ -3,9 +3,15 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Game.Game.Common.Service.JsonConverter;
 
+/// <summary>
+/// The saved states as JSON: one entry per state, its class name in <c>_cls</c>. What a file holds outlives the
+/// code that wrote it, so: enums are written by name (a member added in the middle moves no saved value; numbers
+/// of older files are still read), and a property without a public setter is computed, never written.
+/// </summary>
 public class JsonConverterStateService : IJsonConverterStateService
 {
     private readonly Dictionary<string, Type> _registry = new();
@@ -17,16 +23,27 @@ public class JsonConverterStateService : IJsonConverterStateService
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = true,
-            Converters = { new Vector2JsonConverter() }
+            IgnoreReadOnlyProperties = true,
+            Converters = { new Vector2JsonConverter(), new JsonStringEnumConverter() }
         };
     }
 
+    // A state is found by its class name alone: two classes of one name would silently replace each other here,
+    // and then no save of either would load.
     public void Register(Type type)
     {
-        if (!string.IsNullOrEmpty(type.Name))
+        if (string.IsNullOrEmpty(type.Name))
         {
-            _registry[type.Name] = type;
+            return;
         }
+
+        if (_registry.TryGetValue(type.Name, out var registered) && registered != type)
+        {
+            throw new InvalidOperationException(
+                $"Two saved states are named {type.Name}: {registered.FullName} and {type.FullName}");
+        }
+
+        _registry[type.Name] = type;
     }
 
     public string Serialize(List<object?> collections)

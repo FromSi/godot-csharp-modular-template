@@ -86,6 +86,50 @@ public class JsonStateFileHandlerServiceTests
         Assert.That(_service.Store([], Path), Is.EqualTo(FileError.AccessDenied));
     }
 
+    // The written and checked temporary file is what LoadUnfinished reads: a failed replace must not delete it.
+    [Test]
+    public void Store_AFailedReplaceLeavesTheWrittenFile()
+    {
+        _fileSystem.Setup(s => s.Rename(TempPath, Path)).Returns(FileError.Failed);
+
+        _service.Store([], Path);
+
+        _fileSystem.Verify(s => s.Remove(It.IsAny<string>()), Times.Never);
+    }
+
+    [Test]
+    public void FinishUnfinished_MovesTheWrittenFileIntoPlace()
+    {
+        _fileSystem.Setup(s => s.Rename(TempPath, Path)).Returns(FileError.AccessDenied);
+
+        Assert.That(_service.FinishUnfinished(Path), Is.EqualTo(FileError.AccessDenied));
+
+        _fileSystem.Verify(s => s.Rename(TempPath, Path), Times.Once);
+        _fileSystem.Verify(s => s.Open(It.IsAny<string>(), It.IsAny<FileAccess.ModeFlags>()), Times.Never);
+    }
+
+    // Where replacing a file is two steps (Windows: the old one deleted, the new one moved in), a save cut off
+    // between them leaves no file, only the written and checked temporary one.
+    [Test]
+    public void LoadUnfinished_ReadsTheFileASaveDidNotMoveIntoPlace()
+    {
+        var states = new List<object?> { "state" };
+        _fileSystem.Setup(s => s.Rename(TempPath, Path)).Returns(FileError.Failed);
+        _converter.Setup(c => c.Deserialize(Json)).Returns(states);
+        _service.Store([], Path);
+
+        Assert.That(_service.LoadUnfinished(Path), Is.SameAs(states));
+        Assert.That(_service.Load(Path), Is.Empty, "the file itself is not there");
+    }
+
+    [Test]
+    public void LoadUnfinished_WithNoSuchFile_IsEmpty()
+    {
+        _fileSystem.Setup(s => s.FileExists(TempPath)).Returns(false);
+
+        Assert.That(_service.LoadUnfinished(Path), Is.Empty);
+    }
+
     [Test]
     public void Store_EncryptsInProduction()
     {

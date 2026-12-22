@@ -17,6 +17,7 @@ using Game.Game.Settings.UI;
 using Game.Game.Settings.UI.Factory;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 
 namespace Game.Game.Level;
@@ -128,7 +129,10 @@ public partial class GameLevel : Node, IGameLevel
             settingsSlot.Reset();
         }
 
-        _settingsService = new SettingsService(_settingsRepository, new SettingsFileStore(settingsSaveService));
+        _settingsService = new SettingsService(
+            _settingsRepository,
+            new SettingsFileStore(settingsSaveService, message => GD.PushError(message))
+        );
         _settingsUiFactory = new SettingsUIFactory(_settingsService);
 
         _mainMenuUiFactory = new MainMenuUIFactory(_saveService);
@@ -153,6 +157,26 @@ public partial class GameLevel : Node, IGameLevel
         _canvasLayer.AddChild(mainMenuLevel);
 
         OpenLevel(Enum.Level.MainMenu);
+
+        // A save that is there and does not load (damaged, written by a newer build with names this one does not
+        // know) shows only as an inactive Continue: the log says that it was not simply missing.
+        if (_fileHandlerService.Exists(SavePath) && !_saveService.CanLoad())
+        {
+            GD.PushWarning($"The save file {SavePath} is there but does not load");
+        }
+
+        // While the menu is up, what would be a pause at its first use in the game: the save's JSON is prepared and
+        // the game's code is compiled, both on worker threads. A widget with a shader of its own is shown once under
+        // the menu here too (Outline.WarmUp(this), Backdrop.WarmUp(this)) — by the game that draws it.
+        Task.Run(() => SaveWarmUp.Run(_jsonConverterStateService));
+
+        // Desktop only: that compiling ahead runs none of the game's code is checked on the desktop runtime, not on
+        // the phones' one.
+        if (OS.HasFeature("pc"))
+        {
+            Task.Run(() => CodeWarmUp.Run(typeof(GameLevel).Assembly));
+        }
+
         RunQaScenario();
     }
 
@@ -167,6 +191,8 @@ public partial class GameLevel : Node, IGameLevel
             return false;
         }
 
+        // What is played from here is what the file holds: an earlier failed save is over.
+        IsLastSaveFailed = false;
         EnterGame();
 
         return true;
@@ -189,7 +215,7 @@ public partial class GameLevel : Node, IGameLevel
 
         if (!isSaved)
         {
-            GD.PushError($"Could not write the save file {SavePath}");
+            GD.PushError($"Could not write the save file {SavePath}: {_saveService.LastFailure}");
         }
 
         return isSaved;

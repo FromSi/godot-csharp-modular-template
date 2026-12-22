@@ -40,7 +40,16 @@ public class JsonStateFileHandlerService : FileHandlerService, IJsonStateFileHan
 
     public new List<object?> Load(string path)
     {
-        var json = base.Load(path);
+        return Parse(base.Load(path));
+    }
+
+    public new List<object?> LoadUnfinished(string path)
+    {
+        return Parse(base.LoadUnfinished(path));
+    }
+
+    private List<object?> Parse(string? json)
+    {
         return json == null ? [] : _jsonConverterStateService.Deserialize(json);
     }
 }

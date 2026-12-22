@@ -35,6 +35,9 @@ Steps (current name is `Game`):
      `qa-shots` skill). `tools/qa/shots.sh` finds the `.csproj` itself; if `src/Game` was renamed,
      fix its `level=` path.
 
+   - The golden save files (`tests/Game.Tests/Level/Saves/`) are not touched: a state is saved under its class
+     name without the namespace (`"_cls": "IdState"`), so the saves and those files survive the new prefix.
+
 4. **Scene/script refs** — `level/game_level.tscn` references the root script by `uid`, not by name, so it survives. Just confirm it still loads.
 
 5. **Docs** — update root [README.md](../../../README.md) and [CLAUDE.md](../../../CLAUDE.md) references to the old name where relevant.

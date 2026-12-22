@@ -79,9 +79,39 @@ Steps:
 6. **Test**: add the type to the `Register` list and a filled instance to the round trip in
    [JsonConverterStateServiceTests](../../../tests/Game.Tests/Common/Service/JsonConverterStateServiceTests.cs)
    (real JSON — catches types that silently don't (de)serialize), and assert the fields
-   that matter after `Deserialize`. Then run `verify`.
+   that matter after `Deserialize`.
 
-Saving can fail (`SaveService.Save()` returns `false`; the old file stays intact). Game saves
+7. **The save's format and its warm-up** (see "Saves outlive the code" below): add the type to `Slots` in
+   [SaveCompatibilityTests](../../../tests/Game.Tests/Level/SaveCompatibilityTests.cs), a filled sample to
+   [SaveWarmUp](../../../src/Game/Level/SaveWarmUp.cs) (the same order as the slots; no empty list, nothing
+   `null` — `SaveWarmUpTests` checks both), every member of its enums to
+   `tests/Game.Tests/Level/Saves/enum_names.txt`, and write a new golden file with the game. Then run `verify`.
+
+## Saves outlive the code
+
+A file a player has is read by every later build. What the file holds:
+
+- **Only properties with a public setter.** A get-only property is computed (`IsDone => …`) and is not written; a
+  collection that carries data is `{ get; set; } = []`, never `{ get; } = []` — that one would silently not be saved.
+- **Enums by name** (`"Fullscreen"`, not `1`): a member added anywhere moves no saved value; a number of an older
+  file is still read. A member **renamed or removed** turns every save holding it into "no save" — so
+  `enum_names.txt` lists every member of every saved enum and its lines are only added
+  (`SavedEnumNames_AreOnlyAddedTo` fails on a missing line and tells to add a new one).
+- **The class name** (`_cls`, without the namespace) and the property names: a rename is a format change. Two
+  saved classes of one name can't be registered (`Register` throws).
+- **The slot order**: a new, removed or moved slot makes every save a player has unloadable (Continue inactive).
+
+Any such change needs a new version of `SavePath` (step 3) or code that reads the old form — and its proof:
+[SaveCompatibilityTests](../../../tests/Game.Tests/Level/SaveCompatibilityTests.cs) load the golden files in
+`tests/Game.Tests/Level/Saves/`, written by the game itself. A golden file is **never edited**; a format changed on
+purpose gets a new file there (written by a QA scenario — "A golden save file" in the `qa-shots` skill) next to
+the old one, or instead of it when no released build wrote the old form.
+
+A loaded state need not match today's constants (a list sized by a limit that has changed since): repair it after
+the load, and find an item by a search, not by an index a constant promises.
+
+Saving can fail and never throws (`SaveService.Save()` returns `false` and keeps the reason in `LastFailure` — a
+`NaN` in a `double` too; the old file stays intact). Game saves
 go only through `GameLevel.SaveGame()`, which reports the failure to the player — don't call
 `SaveService.Save()` from module UI.
 

@@ -42,6 +42,7 @@ Common/
     IOsService.cs / OsService.cs               # production/debug flag
     IClockService.cs / ClockService.cs         # current time
     IEventQueue.cs / EventQueue.cs             # events kept until the UI takes them
+    CodeWarmUp.cs         #   compiles the game's methods ahead, on a worker thread
     IStateSlot.cs / StateSlot.cs  # one persistent state: save, restore, reset
     SaveService.cs        #   central save/load of all slots
     NewGameService.cs     #   reset all slots to a fresh game
@@ -57,6 +58,7 @@ Common/
     ScaleToFit.cs, ScaledNinePatch.cs, Backdrop.cs, Outline.cs    # layout and pictures
     PopupPlacer.cs        #   puts a card beside its anchor, inside the screen
     ArtLoader.cs          #   big textures loaded ahead on a worker thread
+    ShaderWarmUp.cs       #   a widget's shader compiled under the menu, not at its first show
     SpriteSheet.cs        #   a picture sheet cut into equal tiles: icons by number
 ```
 
@@ -96,9 +98,10 @@ knows no module.
 | [UI/StarMark.cs](UI/StarMark.cs) | a five-pointed star drawn as a polygon, as big as a text of its font size | a star (or any mark) the font has no glyph for: a missing glyph sends the engine through the system fonts, milliseconds a label |
 | [UI/ScaleToFit.cs](UI/ScaleToFit.cs) | holds one control at its natural size, scaled down as a whole (never up) when its box is smaller; placed by `verticalShare` (0 top, 0.5 centre, 1 bottom); `UnderHeader(content)` for a panel's body | a block must stay whole at any window size instead of scrolling or wrapping |
 | [UI/ScaledNinePatch.cs](UI/ScaledNinePatch.cs) | a `StyleBox` nine-patch from a sheet drawn `textureScale` times sharper than shown: the ends keep their 1× size (a `StyleBoxTexture` would draw them that many times as thick), optional tint and hollow middle | frames and button plates drawn at 2× / 4× for QHD and 4K |
-| [UI/Backdrop.cs](UI/Backdrop.cs) | a picture behind a whole screen: covers its rect keeping the aspect, dimmed (`dim`) and blurred by showing a fixed mipmap level (`blur`) | a screen's background; the texture must be imported with mipmaps |
+| [UI/Backdrop.cs](UI/Backdrop.cs) | a picture behind a whole screen: covers its rect keeping the aspect, dimmed (`dim`) and blurred by showing a fixed mipmap level (`blur`); one shader for every backdrop, `WarmUp(parent)` compiles it ahead | a screen's background; the texture must be imported with mipmaps |
 | [UI/Outline.cs](UI/Outline.cs), [Enum/OutlineStyle.cs](Enum/OutlineStyle.cs) | an outline round a picture's opaque parts, found on the GPU from its transparency — see below | marking a picture of any shape: "pick this" (`Pulse`), "this one is picked" (`March`) |
 | [UI/SpriteSheet.cs](UI/SpriteSheet.cs) | a sheet of equal tiles: `Get(index)` / `Get(column, row)` give a tile (an `AtlasTexture` made once), `CreateIcon(index, size)` a ready icon, `Preload()` reads the sheet ahead — see below | the game's icons or pictures come as one sheet |
+| [UI/ShaderWarmUp.cs](UI/ShaderWarmUp.cs) | `Show(parent, item)`: adds a canvas item, lets it draw for ten frames and frees it — see [Warm-ups](#warm-ups--nothing-heavy-on-a-first-show) | a widget draws with a shader of its own: its `WarmUp(parent)` shows a small one under the menu |
 | [UI/ArtLoader.cs](UI/ArtLoader.cs) | `Request(path)` hands a big texture to Godot's threaded loader, `Load<T>(path)` takes it (waiting for the rest, or loading at once when never requested), `ReleaseAll()` frees the loads nobody took | the first use of a big sheet would stall a frame: request it while the menu is up |
 
 ### The look — UITheme
@@ -183,9 +186,35 @@ about half opaque; a stray speck is not the picture), measures each pixel's dist
 writes the line, the glow and the dashes' phase into a texture; every frame only that texture is
 drawn. It bakes again on `Redraw()`, when the box changes or the host moves on screen, and waits
 while the host is hidden. Sizes are in the UI's units, so the line is as thick at any resolution
-(never under two screen pixels). A game that uses outlines calls `Outline.WarmUp(this)` at the end
-of `GameLevel._Ready()`: one small outline shown under the menu for a few frames compiles the
-shaders there, not in the frame the first outline appears.
+(never under two screen pixels). A game that uses outlines calls `Outline.WarmUp(this)` in
+`GameLevel._Ready()` — see [Warm-ups](#warm-ups--nothing-heavy-on-a-first-show).
+
+### Warm-ups — nothing heavy on a first show
+
+The first time costs more than every next one: a shader is compiled when it first draws, a method
+when it is first called, a texture is read when first shown. Done at that moment it is a dropped
+frame (or ten) in the game; done while the menu is up nobody sees it.
+
+- **Shaders — [UI/ShaderWarmUp.cs](UI/ShaderWarmUp.cs).** `Show(parent, item)` adds the item to the
+  tree, lets it draw for ten frames (drawn ones: a minimized window compiles nothing) and frees it.
+  A widget with a shader of its own keeps the shader in a static field and gets a
+  `WarmUp(Node parent)` that shows a small instance of itself — `Outline.WarmUp`, `Backdrop.WarmUp`.
+  **The game that draws the widget calls it** in `GameLevel._Ready()`, after
+  `OpenLevel(Enum.Level.MainMenu)`, with `this` as the parent: `GameLevel` is under the menu's canvas
+  layer, so the speck is covered by the menu's screen. The template's example draws neither an
+  outline nor a backdrop, so `GameLevel` calls neither — a warm-up of what is never drawn is only
+  work.
+- **Code — [Service/CodeWarmUp.cs](Service/CodeWarmUp.cs).** `Run(assembly)` has every method of the
+  assembly compiled (`RuntimeHelpers.PrepareMethod`), nothing is called: no static constructor and
+  no static field's initializer runs ([CodeWarmUpTests](../../../tests/Game.Tests/Common/Service/CodeWarmUpTests.cs)
+  prove it). `GameLevel._Ready()` starts it on a worker thread, on desktop only
+  (`OS.HasFeature("pc")` — the phones' runtime was not checked). New code needs nothing added.
+- **The save's JSON** — `SaveWarmUp` in [../Level/README.md](../Level/README.md): it knows the
+  modules' states, so it lives there.
+- **Textures** — `ArtLoader.Request(path)` while the menu is up (the table above).
+
+What it gives is measured by the `perf` scenario; the numbers are in
+[tools/qa/perf-baseline.md](../../../tools/qa/perf-baseline.md) (the `qa-shots` skill, "Timing").
 
 **Exit.** `GameLevel._ExitTree()` calls `ArtLoader.ReleaseAll()` — Godot drops a threaded load
 nobody took without freeing it ("ObjectDB instances were leaked at exit").
@@ -293,6 +322,11 @@ What matters when saving:
   encrypted file is written out only on close), and only then renamed over the file
   (`IFileSystemService.Rename`). A full disk or a crash mid-write leaves the previous file;
   `Store` returns the `FileError`.
+- The rename itself is not one step everywhere: on Windows the old file is deleted, then the new
+  one moved. Cut between the two, the file is gone and the written, checked `<path>.tmp` is the
+  only copy. `LoadUnfinished(path)` reads it and `FinishUnfinished(path)` moves it into place —
+  called by `SaveService`, which alone can tell whether what it read is a whole save (below). A
+  rename that fails leaves the `.tmp` where it is.
 - A broken file (truncated, hand-edited, wrong shape) loads as an empty list, never an exception.
 - The details (creating directories, encryption, `Godot.FileAccess`) are hidden
   behind the `IFileSystemService` / `IFileAccess` interfaces — which can be mocked too.
@@ -306,10 +340,18 @@ Every persistent state is an [IStateSlot](Service/IStateSlot.cs) — usually a
 fresh state. `GameLevel` lists the slots once; from that list:
 
 - `SaveService.Save()` writes every slot's state to one file (slot order = file order) and
-  returns `false` when it could not be written — the caller tells the player;
+  returns `false` when it could not be written — the caller tells the player. It **never throws**:
+  an exception under it (a `NaN` in a `double` stops the serializer) is a `false` too, and
+  `LastFailure` keeps the reason for the log — the file error's name or the exception's type and
+  message, empty after a good save;
 - `SaveService.Load()` restores them — only if the file has exactly one state of the right
   type per slot, otherwise nothing changes (no half-loaded game); `CanLoad()` runs the same
   check without restoring and drives the menu's Continue;
+- **a save cut off while replacing its file** (see FileHandler above): when the file is missing or
+  doesn't match the slots, `Load()` / `CanLoad()` take the unfinished one, by the same check; a
+  good file always wins over it. `Load()` then moves it into the file's place at once — the next
+  write would start by writing over it. If that move fails, `Save()` tries it again first and,
+  while it fails, **writes nothing** and returns `false`. `CanLoad()` moves nothing;
 - `NewGameService.Create()` resets every slot to its fresh state (empty, or seeded);
 - each slot's `StateType` is registered in the JSON converter.
 
@@ -335,7 +377,20 @@ whole (Continue is inactive). Once players have saves, version the save path wit
 ### JsonConverter — serialization ([Service/JsonConverter/](Service/JsonConverter))
 `JsonConverterStateService` turns state objects into JSON and back (see the `Register`
 rule above). The custom `Vector2JsonConverter` is an example of teaching the
-serializer a non-standard type.
+serializer a non-standard type. What a file holds outlives the code that wrote it, so:
+
+- **enums are written by name** (`"displayMode": "Fullscreen"`): a member added in the middle of
+  an enum moves no saved value. A number of an older file is still read; a name the code no longer
+  has makes the file "no states" — never rename or remove a member of a saved enum;
+- **a property without a public setter is not written** — it is computed from the others
+  (`IsDone => …`), and one met in an older file is skipped. A property that carries data has a
+  setter (`{ get; set; } = []` for a collection);
+- **a state is found by its class name alone** (`_cls`, no namespace): `Register` throws for two
+  different types of one name — the second would replace the first, and no save of it would load.
+  Registering the same type again is fine.
+
+[SaveCompatibilityTests](../../../tests/Game.Tests/Level/SaveCompatibilityTests.cs) hold the format
+in place with files the game wrote — see "Save format" in [../Level/README.md](../Level/README.md).
 
 ## Domain — shared data
 

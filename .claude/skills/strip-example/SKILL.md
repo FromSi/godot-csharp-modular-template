@@ -44,6 +44,18 @@ Steps:
    `SettingsState`); in `Serialize_SkipsUnregisteredTypes` and `BrokenJson_ReadsAsNoStates` use
    `SettingsState` instead of `NoteState`.
 
+   The save's format and warm-up name `NoteState` too:
+   - [SaveWarmUp](../../../src/Game/Level/SaveWarmUp.cs): remove the `NoteState` sample and the
+     `using Game.Game.Example.Domain;` line;
+   - [SaveCompatibilityTests](../../../tests/Game.Tests/Level/SaveCompatibilityTests.cs): remove
+     `typeof(NoteState)` from `Slots`, the `using` line and the note's asserts in
+     `ASaveOfTheGame_LoadsAsItWasWritten`;
+   - `tests/Game.Tests/Level/Saves/game.save` holds a `NoteState` no slot reads any more:
+     `ACurrentFile_WrittenAgain_IsTheSame("game.save")` fails — expected, the file's form changed. No released
+     build wrote it, so **replace** it: write a new one with the game ("A golden save file" in the `qa-shots`
+     skill; drop the `_noteService` line of that recipe, here and in the skill) and copy it over the old one.
+     `settings.json`, `settings_numbers.json` and `enum_names.txt` stay.
+
 5. **Texts** — drop the `# Example` section of [locale/ru.po](../../../locale/ru.po) (the texts only
    `ExampleUI` showed), but keep what the new game screen still shows: the
    `# Game screen: leaving after a failed save` section with the "Recent progress will be lost."
