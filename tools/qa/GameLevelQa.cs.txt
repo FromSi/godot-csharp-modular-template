@@ -12,7 +12,9 @@
 //   Log(text)              a line in the run's output
 //   Quit(after)            waits for the screenshots to be written and closes the game
 //
-// Environment: QA_SIZE (1920x1080), QA_LANG (en), QA_OUT (the folder for the screenshots), QA_PREFIX (shot).
+// Environment: QA_SIZE (1920x1080), QA_LANG (en), QA_OUT (the folder for the screenshots), QA_PREFIX (shot),
+// QA_CROP (1120x630: only the middle of each picture is kept, that many window pixels — for a small picture of a
+// centered screen; without it the whole window).
 using Game.Game.Settings.Service;
 using Game.Game.Settings.UI;
 using System;
@@ -29,6 +31,7 @@ public partial class GameLevel
     private double _qaTime;
     private string _qaOut = "";
     private string _qaPrefix = "";
+    private Vector2I? _qaCrop;
     private bool _isQaReady;
 
     private void Do(double after, Action action)
@@ -50,7 +53,7 @@ public partial class GameLevel
         try
         {
             await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
-            var image = GetViewport().GetTexture().GetImage();
+            var image = QaCropped(GetViewport().GetTexture().GetImage());
             var file = $"{_qaPrefix}-{image.GetWidth()}x{image.GetHeight()}-{name}.png";
             var path = System.IO.Path.Combine(_qaOut, file);
 
@@ -157,9 +160,11 @@ public partial class GameLevel
         _settingsService.SetLanguage(language);
         GameLanguage.Apply(language);
 
-        var size = (System.Environment.GetEnvironmentVariable("QA_SIZE") ?? "1920x1080").Split('x');
+        var crop = System.Environment.GetEnvironmentVariable("QA_CROP");
+        _qaCrop = string.IsNullOrEmpty(crop) ? null : QaSize(crop);
+
         var window = GetWindow();
-        var wanted = new Vector2I(int.Parse(size[0]), int.Parse(size[1]));
+        var wanted = QaSize(System.Environment.GetEnvironmentVariable("QA_SIZE") ?? "1920x1080");
 
         window.Mode = Window.ModeEnum.Windowed;
         window.Size = wanted;
@@ -171,6 +176,27 @@ public partial class GameLevel
                 Log($"asked for a window of {wanted.X}x{wanted.Y}, got {GetWindow().Size.X}x{GetWindow().Size.Y}");
             }
         });
+    }
+
+    private static Vector2I QaSize(string text)
+    {
+        var parts = text.Split('x');
+
+        return new Vector2I(int.Parse(parts[0]), int.Parse(parts[1]));
+    }
+
+    // The middle of the picture, QA_CROP big (never bigger than the picture itself).
+    private Image QaCropped(Image image)
+    {
+        if (_qaCrop is not { } crop)
+        {
+            return image;
+        }
+
+        var size = image.GetSize();
+        var kept = new Vector2I(Mathf.Min(crop.X, size.X), Mathf.Min(crop.Y, size.Y));
+
+        return image.GetRegion(new Rect2I((size - kept) / 2, kept));
     }
 
     private void QaStep(Action action)

@@ -32,7 +32,8 @@ Details and the "add a feature" steps are in [src/Game/README.md](src/Game/READM
 - `level/game_level.tscn` — the single Godot scene (main scene).
 - `locale/ru.po` — the Russian translation (msgid = the English text in code); registered in `project.godot`.
 - `tests/Game.Tests/` — NUnit + Moq, mirrors the `src/Game` folder structure; `Locale/` checks the translations.
-- `tools/qa/` — screenshots of the running game by a scenario (`shots.sh`, the `qa-shots` skill); `tools/` is not imported by Godot (`.gdignore`) and not compiled.
+- `tools/qa/` — screenshots of the running game by a scenario (`shots.sh`, the `qa-shots` skill); `readme.sh` refreshes the README's pictures; `tools/` is not imported by Godot (`.gdignore`) and not compiled.
+- `screenshots/` — the README's pictures (the menu, the game screen, the settings, a failed save, two in Russian), written only by `tools/qa/readme.sh`; not imported by Godot (`.gdignore`).
 
 ## Naming
 - **Namespaces mirror the folder path with a `Game.Game` prefix**: `src/Game/Example/Service` → `namespace Game.Game.Example.Service`. (The double `Game` = assembly `Game` + `src/Game`.) This is the most common gotcha — match it exactly.
@@ -84,4 +85,5 @@ Details and the "add a feature" steps are in [src/Game/README.md](src/Game/READM
 ## Working agreement
 - Make a short plan before non-trivial changes; if a change is unclear or maybe unneeded, ask first with evidence.
 - **Skills are mandatory.** If a project skill covers the task, invoke it via `Skill` *before* working, not after and not by hand: `add-module`, `add-screen`, `add-observer`, `add-persistable-state`, `add-tests` (every time tests are written or changed), `module-docs` (README changes), `run-godot` (a quick live check), `qa-shots` (screenshots of any visible UI change at real window sizes, in both languages — look at them). After code changes always run `arch-check` and then `verify` (build + tests) — never replace them with a manual `dotnet build`/`dotnet test`.
+- **README screenshots stay current.** Before a commit with a change the player can see on a screen the README shows (the menu, the settings, the game screen, the failed-save question — in English or Russian), run `tools/qa/readme.sh` and look at the pictures in `screenshots/`; commit them with the change. A new screen worth showing gets a shot in `tools/qa/scenarios/readme.cs.txt`, a line in `readme.sh` and a cell with a caption of about five words in the README's table (see the `qa-shots` skill).
 - Be terse and concrete. When editing existing code, show only the changed lines with a little context, not the whole file.

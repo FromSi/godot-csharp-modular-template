@@ -23,13 +23,36 @@ QA_OUT=<folder> tools/qa/shots.sh <path>/my.cs.txt       # your scenario, your f
 - `QA_LANGS` — the languages' codes (default `en`); check Russian too: its texts are longer.
 - `QA_OUT` — where the PNGs go (default a new temporary folder, printed at the end): files
   `<scenario>-<language>-<size>-<name>.png`. The folder is temporary — a picture worth keeping is
-  copied where it belongs (`screenshots/`).
+  copied where it belongs (the README's ones — by `tools/qa/readme.sh`, see below).
+- `QA_CROP` — `"1120x630"`: only the middle of each picture is kept, that many window pixels (a
+  small picture of a centered screen, as in the README); without it the whole window.
 - `GODOT` — the .NET build of the editor, if it is not `godot-mono` / `godot` / `godot4`.
 
 **Before a run write the user one line saying what it is for** — a game window opens on their
 screen for a few seconds per size and language. **Then look at the pictures** (the Read tool shows
 images; several can be pasted into one sheet with PIL): a shot that exists proves nothing, a shot
 looked at does. Say what you saw.
+
+## README screenshots
+
+`screenshots/*.png` are the pictures in the README's table. **Before a commit with a change the
+player can see on one of those screens, refresh them and look at them:**
+
+```bash
+tools/qa/readme.sh        # plays scenarios/readme.cs.txt in English and Russian, rewrites screenshots/
+```
+
+- The pictures are small on purpose: a 1920x1080 window, the middle 1120x630 kept (`QA_CROP`). The
+  screens are centered, and a whole frame would be unreadable at the width the README shows it.
+- Six pictures, two columns: the menu, the game screen, the settings, the failed-save question,
+  the language list and the game screen in Russian. Which language's picture of which shot is
+  kept is the `keep <language> <shot> <file>` list at the bottom of `readme.sh`.
+- A new screen worth showing: a `Shoot` in [readme.cs.txt](../../../tools/qa/scenarios/readme.cs.txt),
+  a `keep` line in `readme.sh`, a cell in the README's table with a caption of about five words.
+  Keep the table to what tells a newcomer what the game is at a glance — six pictures at most.
+- The pictures change on every run (the game screen shows the time of the change), so commit
+  them only together with a visible change.
+- The scenario's failed save needs Unix file modes (Linux, macOS), as in the recipe below.
 
 ## How it works
 

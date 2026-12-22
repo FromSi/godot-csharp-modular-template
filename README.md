@@ -16,10 +16,25 @@ with plumbing.
 - 🌍 **Localization.** English by default, Russian built in: texts are English in code, translated via `locale/ru.po` and switched at once in Settings (numbers take the language's decimal separator); tests catch an empty, duplicate or broken entry, a missing data text, a formal «вы» and prose that is not plain.
 - 🎨 **One look, one file.** Menu, settings and dialogs share a flat theme; colors and every frame come from `UITheme` — [change that file](src/Game/Common/README.md#the-look--uitheme) and the whole game follows.
 - 🧱 **Shared widgets.** Modal windows and a confirm dialog, themed buttons, a counter badge, sprite sheets, popup placement, a font-fitting label, floating texts, a GPU outline round any picture, a blurred backdrop, a HiDPI nine-patch, step progress, a "press here" pulse, a background texture loader — [the list](src/Game/Common/README.md#ui--shared-widgets-ui).
-- 📸 **QA screenshots.** `tools/qa/shots.sh` plays a scenario and saves the screens at real window sizes and in each language, with the player's data untouched and no code left behind.
+- 📸 **QA screenshots.** `tools/qa/shots.sh` plays a scenario and saves the screens at real window sizes and in each language, with the player's data untouched and no code left behind; `tools/qa/readme.sh` refreshes the pictures below the same way.
 - 🤖 **Built for AI agents.** `CLAUDE.md` + [skills](.claude/skills) so features land the same way every time.
 
-![The main menu and the example screen in the shared look](screenshots/main.png)
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/menu.png" width="420" alt="The main menu"><br>Main menu with a save to continue</td>
+    <td align="center"><img src="screenshots/game.png" width="420" alt="The example screen"><br>Example screen: state, observer, save</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/settings.png" width="420" alt="The settings window"><br>Settings: window, resolution, language</td>
+    <td align="center"><img src="screenshots/failed-save.png" width="420" alt="The question after a failed save"><br>A failed save asks before leaving</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/languages-ru.png" width="420" alt="The language list in Russian"><br>Russian picked in the settings</td>
+    <td align="center"><img src="screenshots/game-ru.png" width="420" alt="The example screen in Russian"><br>The same screen in Russian</td>
+  </tr>
+</table>
+
+The pictures are taken from the running game by `tools/qa/readme.sh` — one command refreshes them all.
 
 ## Stack
 - Godot 4.7 (Mono / .NET)

@@ -56,12 +56,14 @@ Steps:
    `ru.po` and fails once the `# Example` section is gone; the two failed-save texts stay there.
 
 6. **Docs** — remove/replace mentions of `Example`, `NoteState`, `NoteService`, `ExampleUI`,
-   `ExampleLevel` in root [README.md](../../../README.md) (incl. the screenshot caption),
+   `ExampleLevel` in root [README.md](../../../README.md) (incl. the screenshots' captions),
    [CLAUDE.md](../../../CLAUDE.md) (the namespace example), [src/Game/README.md](../../../src/Game/README.md),
    [Common/README.md](../../../src/Game/Common/README.md) (ClockService and Observer live examples) and
-   [Level/README.md](../../../src/Game/Level/README.md) (game screen, control flow). The picture
-   `screenshots/main.png` shows the example screen: shoot the new game screen with `qa-shots` and
-   replace it.
+   [Level/README.md](../../../src/Game/Level/README.md) (game screen, control flow). The README's
+   pictures `screenshots/game.png` and `game-ru.png` show the example screen, and
+   `tools/qa/scenarios/readme.cs.txt` fills its field and presses its Save (the two steps marked
+   there): rewrite those steps for the new game screen (or drop them), run `tools/qa/readme.sh`,
+   look at the pictures and fix the captions in the README's table.
 
 7. **Update links in the skills.** The skills describe patterns with inline snippets, but some
    still name Example files as optional references. Find them:
