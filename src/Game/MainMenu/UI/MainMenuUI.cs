@@ -1,13 +1,15 @@
+using Game.Game.Common.Domain.Observer;
 using Game.Game.Common.Service;
+using Game.Game.Common.UI;
 using Game.Game.MainMenu.UI.Observer;
 using System;
-using System.Collections.Generic;
 using Godot;
 
 namespace Game.Game.MainMenu.UI;
 
 /// <summary>
-/// Start menu: a centered column with the title and Continue / New Game / Settings / Quit.
+/// Start menu in the shared look (<see cref="UITheme.Create"/> over <see cref="UITheme.Background"/>): a centered
+/// column with the title and Continue / New Game / Settings / Quit.
 /// Continue is inactive without a save that loads; a failed save is reported under the buttons.
 /// Choices are raised to the level via <see cref="IMainMenuUIObserver"/>; the UI itself neither
 /// loads nor navigates.
@@ -15,7 +17,7 @@ namespace Game.Game.MainMenu.UI;
 public partial class MainMenuUI : Control
 {
     private readonly SaveService _saveService;
-    private readonly List<IMainMenuUIObserver> _observers = [];
+    private readonly ObserverList<IMainMenuUIObserver> _observers = new();
 
     private Button _continueButton = null!;
     private Label _saveFailed = null!;
@@ -27,15 +29,17 @@ public partial class MainMenuUI : Control
 
     public void AddObserver(IMainMenuUIObserver observer)
     {
-        if (!_observers.Contains(observer))
-        {
-            _observers.Add(observer);
-        }
+        _observers.Add(observer);
     }
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        Theme = UITheme.Create();
+
+        var background = new ColorRect { Color = UITheme.Background };
+        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(background);
 
         var center = new CenterContainer();
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -58,7 +62,7 @@ public partial class MainMenuUI : Control
         _saveFailed = new Label
         {
             Text = "Could not save the game",
-            Modulate = new Color(1, 0.45f, 0.45f),
+            Modulate = UITheme.Error,
             HorizontalAlignment = HorizontalAlignment.Center,
             Visible = false,
         };
@@ -84,13 +88,7 @@ public partial class MainMenuUI : Control
         var button = new Button { Text = text };
         button.AddThemeFontSizeOverride("font_size", 28);
 
-        button.Pressed += () =>
-        {
-            foreach (var observer in _observers)
-            {
-                notify(observer);
-            }
-        };
+        button.Pressed += () => _observers.Notify(notify);
 
         return button;
     }

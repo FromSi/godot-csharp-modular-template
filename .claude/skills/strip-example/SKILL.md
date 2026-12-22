@@ -7,8 +7,10 @@ description: Cleanly remove the Example demo module and its wiring, tests and do
 
 The `Example` module is a demo; removing it must leave the project building and running
 (menu → New Game → game screen → Esc → menu). Confirm with the user before deleting.
-`Common`, `MainMenu`, `Settings`, `QuitLevel`, `MainMenuLevel`, `Level/Adapter/SettingsFileStore` and the
-slot-based save system stay.
+`Common` (with `GameText`, `ObserverList`, `UITheme`, `ConfirmDialog` and the other widgets of `Common/UI` — the
+example only uses them), `MainMenu`,
+`Settings`, `QuitLevel`, `MainMenuLevel`, `Level/Adapter/SettingsFileStore`, the slot-based save system and the
+shared test helpers (`tests/Game.Tests/Common/`, `SeededRandom` included) stay.
 
 Steps:
 
@@ -21,7 +23,13 @@ Steps:
    - a minimal placeholder `src/Game/Level/GameScreenLevel.cs`: a `Control, ILevelObserver`
      with a centered `Label`, `Visible = newLevel == Enum.Level.Main`, Esc → `ReturnToMenu()` in
      `_Input` (keep `GetViewport().SetInputAsHandled()`), `ShowSaveResult(bool)` and the
-     "Leave anyway?" dialog — copy those three from `ExampleLevel` before deleting it.
+     "Recent progress will be lost." dialog (Leave / Stay, a `ConfirmDialog`) — copy those three from
+     `ExampleLevel` before deleting it.
+     `ExampleLevel.ShowSaveResult` only passes the result to `ExampleUI`; the placeholder shows it
+     itself, as `ExampleUI.ShowSaveResult` did: "Saved" / "Could not save the game" on the label, the
+     failure in `UITheme.Error`. The shared look came from `ExampleUI` too: the placeholder sets
+     `Theme = UITheme.Create()` and puts a full-rect `ColorRect { Color = UITheme.Background }` under
+     its label, so the game screen matches the menu.
    Delete `ExampleLevel.cs` and change the `_gameScreen` field type / `EnterGame()` accordingly.
 
 3. **Unwire from [GameLevel](../../../src/Game/Level/GameLevel.cs)**:
@@ -38,17 +46,22 @@ Steps:
 
 5. **Texts** — drop the `# Example` section of [locale/ru.po](../../../locale/ru.po) (the texts only
    `ExampleUI` showed), but keep what the new game screen still shows: the
-   `# Game screen: leaving after a failed save` section with the "Leave anyway?" dialog and
-   "Could not save the game" (the menu uses it too). Move `Saved` from the `# Example` section to
+   `# Game screen: leaving after a failed save` section with the "Recent progress will be lost."
+   dialog (Leave / Stay), "Could not save the game" (its title; the menu uses it too) and the
+   `# Common: shared widgets` section ("Close"). Move `Saved` from the `# Example` section to
    the game screen's one if it copies `ShowSaveResult`, and add the placeholder `Label`'s text (or
    the new module's texts) — nothing checks that a text in code is in `ru.po`.
-   [TranslationTests](../../../tests/Game.Tests/Locale/TranslationTests.cs) need no change.
+   In [TranslationTests](../../../tests/Game.Tests/Locale/TranslationTests.cs) remove the example's
+   hint ("Random number generated. Press Save to store it.") from `Prose()` — it is checked against
+   `ru.po` and fails once the `# Example` section is gone; the two failed-save texts stay there.
 
 6. **Docs** — remove/replace mentions of `Example`, `NoteState`, `NoteService`, `ExampleUI`,
    `ExampleLevel` in root [README.md](../../../README.md) (incl. the screenshot caption),
    [CLAUDE.md](../../../CLAUDE.md) (the namespace example), [src/Game/README.md](../../../src/Game/README.md),
-   [Common/README.md](../../../src/Game/Common/README.md) (Observer live example) and
-   [Level/README.md](../../../src/Game/Level/README.md) (game screen, control flow).
+   [Common/README.md](../../../src/Game/Common/README.md) (ClockService and Observer live examples) and
+   [Level/README.md](../../../src/Game/Level/README.md) (game screen, control flow). The picture
+   `screenshots/main.png` shows the example screen: shoot the new game screen with `qa-shots` and
+   replace it.
 
 7. **Update links in the skills.** The skills describe patterns with inline snippets, but some
    still name Example files as optional references. Find them:
@@ -58,5 +71,6 @@ Steps:
    Point each hit at the replacement module/screen, or drop the reference — no link may lead
    to a deleted file. (This skill itself may keep its own mentions.)
 
-8. Run the `verify` skill (0 warnings, green tests, clean style checks), then `run-godot`
-   to confirm menu → New Game → game screen → Esc → menu → Continue.
+8. Run the `verify` skill (0 warnings, green tests, clean style checks), then
+   `tools/qa/shots.sh smoke` (the `qa-shots` skill; the sample scenario uses no Example type) to
+   confirm menu → settings → New Game → game screen → Esc → menu, and look at its pictures.

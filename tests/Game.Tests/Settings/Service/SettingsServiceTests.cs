@@ -130,6 +130,8 @@ public class SettingsServiceTests
     public void Languages_AreEnglishByDefaultAndRussian()
     {
         Assert.That(_service.GetLanguages().Select(language => language.Code), Is.EqualTo(new[] { "en", "ru" }));
+        Assert.That(_service.GetLanguages().Select(language => language.DecimalSeparator),
+            Is.EqualTo(new[] { ".", "," }));
         Assert.That(_service.GetLanguage().Code, Is.EqualTo("en"));
     }
 
@@ -140,9 +142,9 @@ public class SettingsServiceTests
         _service.Subscribe(observer.Object);
         var russian = _service.GetLanguages()[1];
 
-        Assert.That(_service.SetLanguage(new Language("en", "English")), Is.False);
+        Assert.That(_service.SetLanguage(new Language("en", "English", ".")), Is.False);
         // `xx` is no real language, so it stays unoffered whatever languages get added.
-        Assert.That(_service.SetLanguage(new Language("xx", "Unknown")), Is.False);
+        Assert.That(_service.SetLanguage(new Language("xx", "Unknown", ".")), Is.False);
         Assert.That(_service.SetLanguage(russian), Is.True);
 
         Assert.That(_service.GetLanguage(), Is.EqualTo(russian));

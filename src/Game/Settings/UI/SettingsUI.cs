@@ -1,3 +1,5 @@
+using Game.Game.Common.Domain.Observer;
+using Game.Game.Common.UI;
 using Game.Game.Settings.Domain;
 using Game.Game.Settings.Domain.Observer;
 using Game.Game.Settings.Enum;
@@ -9,20 +11,22 @@ using Godot;
 namespace Game.Game.Settings.UI;
 
 /// <summary>
-/// Settings screen: a dimmed overlay with a centred panel — the display mode, the window
-/// resolution (inactive in fullscreen) and the language, each applied and saved as soon as it is
-/// picked, and "Back" (raised to the level via <see cref="ISettingsUIObserver"/>; Esc does the same).
+/// Settings screen in the shared window frame (<see cref="UIModal"/>, <see cref="UITheme"/>): the display mode,
+/// the window resolution (inactive in fullscreen) and the language, each applied and saved as soon as it is
+/// picked. "Close", Esc or a click past the window is raised to the level via <see cref="ISettingsUIObserver"/>.
 /// Watches the settings, so F11 / Alt+Enter pressed while it is open shows up at once. Its texts
-/// are plain control texts, so Godot re-translates them the moment a language is picked.
+/// are plain control texts, so Godot re-translates them the moment a language is picked. Run inside
+/// the editor's Game tab, the window can't change: both of its drop-downs are inactive and a note says why.
 /// </summary>
 public partial class SettingsUI : Control, ISettingsStateObserver
 {
     private readonly ISettingsService _settingsService;
-    private readonly List<ISettingsUIObserver> _observers = [];
+    private readonly ObserverList<ISettingsUIObserver> _observers = new();
 
     private OptionButton _displayMode = null!;
     private OptionButton _resolution = null!;
     private OptionButton _language = null!;
+    private Label _embeddedNote = null!;
     private IReadOnlyList<Resolution> _resolutions = [];
 
     public SettingsUI(ISettingsService settingsService)
@@ -32,10 +36,7 @@ public partial class SettingsUI : Control, ISettingsStateObserver
 
     public void AddObserver(ISettingsUIObserver observer)
     {
-        if (!_observers.Contains(observer))
-        {
-            _observers.Add(observer);
-        }
+        _observers.Add(observer);
     }
 
     public override void _Ready()
@@ -43,28 +44,9 @@ public partial class SettingsUI : Control, ISettingsStateObserver
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
 
-        var dim = new ColorRect { Color = new Color(0, 0, 0, 0.7f) };
-        dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(dim);
-
-        var center = new CenterContainer();
-        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(center);
-
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(480, 0) };
-        var style = new StyleBoxFlat { BgColor = new Color(0.12f, 0.12f, 0.12f) };
-        style.SetCornerRadiusAll(6);
-        style.SetContentMarginAll(24);
-        panel.AddThemeStyleboxOverride("panel", style);
-        center.AddChild(panel);
-
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 16);
-        panel.AddChild(box);
-
-        var title = new Label { Text = "Settings" };
-        title.AddThemeFontSizeOverride("font_size", 28);
-        box.AddChild(title);
+        Theme = UITheme.Create();
+        var box = UIModal.Build(this, new Vector2(480, 0), Close);
+        UIModal.Header(box, "Settings", Close);
 
         _displayMode = AddRow(box, "Display mode");
         _displayMode.ItemSelected += OnDisplayModeSelected;
@@ -73,9 +55,14 @@ public partial class SettingsUI : Control, ISettingsStateObserver
         _language = AddRow(box, "Language");
         _language.ItemSelected += OnLanguageSelected;
 
-        var back = new Button { Text = "Back", CustomMinimumSize = new Vector2(0, 40) };
-        back.Pressed += Close;
-        box.AddChild(back);
+        _embeddedNote = new Label
+        {
+            Text = "The game runs inside the editor (the Game tab): display mode and resolution don't change there. "
+                + "Run the game on its own or turn off “Embed Game on Next Play” in the Game tab.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Modulate = new Color(1, 0.8f, 0.4f),
+        };
+        box.AddChild(_embeddedNote);
 
         Refresh();
         _settingsService.Subscribe(this);
@@ -109,8 +96,12 @@ public partial class SettingsUI : Control, ISettingsStateObserver
         _resolutions = _settingsService.GetResolutions(screen);
         Fill(_displayMode, _settingsService.GetDisplayModes(), _settingsService.GetDisplayMode());
         Fill(_resolution, _resolutions, _settingsService.GetResolution(screen));
-        _resolution.Disabled = _settingsService.GetDisplayMode() == DisplayMode.Fullscreen;
         Fill(_language, _settingsService.GetLanguages(), _settingsService.GetLanguage());
+        // The editor's Game tab ignores window mode and size; say so instead of silently doing nothing.
+        var isEmbedded = GameWindow.IsEmbedded();
+        _embeddedNote.Visible = isEmbedded;
+        _displayMode.Disabled = isEmbedded;
+        _resolution.Disabled = isEmbedded || _settingsService.GetDisplayMode() == DisplayMode.Fullscreen;
     }
 
     private static OptionButton AddRow(VBoxContainer box, string text)
@@ -169,9 +160,6 @@ public partial class SettingsUI : Control, ISettingsStateObserver
 
     private void Close()
     {
-        foreach (var observer in _observers)
-        {
-            observer.OnSettingsClosed();
-        }
+        _observers.Notify(observer => observer.OnSettingsClosed());
     }
 }

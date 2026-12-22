@@ -9,6 +9,7 @@ namespace Game.Tests.Locale;
 // has locale/<code>.po, named in its header and registered in project.godot; every text there is
 // translated once and keeps its {0}-style placeholders; every text the game data shows as is is there
 // — so a missing or broken line fails here instead of showing English (or crashing a Format) in game.
+// And the tone: Russian says «ты», prose for the player is plain.
 [TestFixture]
 public class TranslationTests
 {
@@ -99,10 +100,48 @@ public class TranslationTests
     {
         var ids = Entries(Read(code)).Select(entry => entry.Id).ToHashSet();
         var texts = SettingsService.DisplayModes.Select(mode => mode.ToString())
-            .Append(GameTitle.Match(Project()).Groups[1].Value);
+            .Append(GameTitle.Match(Project()).Groups[1].Value)
+            .Concat(Prose());
 
         Assert.That(texts.Distinct().Where(text => !ids.Contains(text)), Is.Empty);
         Assert.That(SettingsService.Languages.Select(language => language.Name).Where(ids.Contains), Is.Empty);
+    }
+
+    // The game speaks to the player as «ты»: no «вы» / «ваш» and no plural imperative («Нажмите», «Выберите»).
+    [Test]
+    public void RussianSpeaksToThePlayerAsTy()
+    {
+        var formal = new Regex("(?<![а-яё])(вы|вас|вам|вами|ваш[а-яё]*)(?![а-яё])|[а-яё]+(ите|йте)(?![а-яё])",
+            RegexOptions.IgnoreCase);
+
+        Assert.That(Entries(Read("ru")).Select(entry => entry.Text).Where(text => formal.IsMatch(text)), Is.Empty);
+    }
+
+    // Prose for the player (hints, tips, reasons) is plain in English and Russian (CLAUDE.md): only words, commas
+    // and periods — no dashes, colons, quotes, signs or numbers; a Roman numeral is a word.
+    [Test]
+    public void ProseIsPlainInEnglishAndRussian()
+    {
+        var plainEnglish = new Regex("^[A-Za-z ,.']+$");
+        var plainRussian = new Regex("^[А-Яа-яЁёIVX ,.]+$");
+        var russian = Entries(Read("ru")).ToDictionary(entry => entry.Id, entry => entry.Text);
+
+        Assert.That(Prose().Where(text => !plainEnglish.IsMatch(text)), Is.Empty);
+        Assert.That(Prose().Where(text => !plainRussian.IsMatch(russian.GetValueOrDefault(text, ""))), Is.Empty);
+    }
+
+    // The texts read as prose: add your game's hints and reasons here (a tutorial's steps, why a button refuses,
+    // what a failure means) — best as the constants or lists the services keep them in.
+    private static IEnumerable<string> Prose()
+    {
+        return
+        [
+            // What a failed save tells the player (the menu, the game screen and its exit dialog).
+            "Could not save the game",
+            "Recent progress will be lost.",
+            // The example screen's hint; goes away with the example.
+            "Random number generated. Press Save to store it.",
+        ];
     }
 
     // The project folder (with project.godot): the tests run from its tests/…/bin.

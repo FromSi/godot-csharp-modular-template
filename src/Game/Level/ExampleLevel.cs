@@ -1,3 +1,4 @@
+using Game.Game.Common.UI;
 using Game.Game.Example.UI;
 using Game.Game.Example.UI.Factory;
 using Game.Game.Example.UI.Observer;
@@ -20,7 +21,7 @@ public partial class ExampleLevel : Control, ILevelObserver, IExampleUIObserver
     private readonly ExampleUIFactory _exampleUiFactory;
 
     private ExampleUI _ui = null!;
-    private ConfirmationDialog _exitWithoutSaving = null!;
+    private ConfirmDialog _exitWithoutSaving = null!;
 
     public ExampleLevel(IGameLevel gameLevel, ExampleUIFactory exampleUiFactory)
     {
@@ -42,20 +43,15 @@ public partial class ExampleLevel : Control, ILevelObserver, IExampleUIObserver
             _ui.ShowSaveResult(false);
         }
 
-        _exitWithoutSaving = new ConfirmationDialog
-        {
-            Title = "Could not save the game",
-            DialogText = "The progress since the last save will be lost. Leave anyway?",
-            OkButtonText = "Exit without saving",
-            CancelButtonText = "Stay",
-        };
+        _exitWithoutSaving = new ConfirmDialog(
+            "Could not save the game", "Recent progress will be lost.", "Leave", "Stay");
         _exitWithoutSaving.Confirmed += _gameLevel.LeaveToMenu;
         AddChild(_exitWithoutSaving);
     }
 
     public override void _Input(InputEvent @event)
     {
-        // The exit dialog takes its own keys (Esc = stay, Enter = exit).
+        // The exit dialog takes its own keys (Esc = stay, Enter = leave).
         if (_gameLevel.CurrentLevel != Enum.Level.Main || _exitWithoutSaving.Visible)
         {
             return;
@@ -90,7 +86,7 @@ public partial class ExampleLevel : Control, ILevelObserver, IExampleUIObserver
     {
         if (!_gameLevel.ReturnToMenu())
         {
-            _exitWithoutSaving.PopupCentered();
+            _exitWithoutSaving.Open();
         }
     }
 

@@ -1,6 +1,6 @@
 # Godot C# Modular Template
 
-A starter for **Godot 4.6 + C# (.NET 8)** projects with a clean modular architecture.
+A starter for **Godot 4.7 + C# (.NET 8)** projects with a clean modular architecture.
 Everything (engine, `.csproj`, solution, tests, formatting, `Nullable`) is already
 set up — clone it, rename it, and start writing your own module instead of wrestling
 with plumbing.
@@ -13,19 +13,22 @@ with plumbing.
 - 🎛️ **UI as code.** Built in C#, not `.tscn` — clean git diffs and real code review.
 - 💾 **Save system ready.** Main menu (Continue / New Game) + JSON saves written safely via a temp file, with a warning when a save fails; a new saved state is one line.
 - 🖥️ **Settings.** Windowed / fullscreen (F11, Alt+Enter), window resolution and language, kept in their own file.
-- 🌍 **Localization.** English by default, Russian built in: texts are English in code, translated via `locale/ru.po` and switched at once in Settings; tests catch an empty, duplicate or broken entry and a missing data text.
+- 🌍 **Localization.** English by default, Russian built in: texts are English in code, translated via `locale/ru.po` and switched at once in Settings (numbers take the language's decimal separator); tests catch an empty, duplicate or broken entry, a missing data text, a formal «вы» and prose that is not plain.
+- 🎨 **One look, one file.** Menu, settings and dialogs share a flat theme; colors and every frame come from `UITheme` — [change that file](src/Game/Common/README.md#the-look--uitheme) and the whole game follows.
+- 🧱 **Shared widgets.** Modal windows and a confirm dialog, themed buttons, a counter badge, sprite sheets, popup placement, a font-fitting label, floating texts, a GPU outline round any picture, a blurred backdrop, a HiDPI nine-patch, step progress, a "press here" pulse, a background texture loader — [the list](src/Game/Common/README.md#ui--shared-widgets-ui).
+- 📸 **QA screenshots.** `tools/qa/shots.sh` plays a scenario and saves the screens at real window sizes and in each language, with the player's data untouched and no code left behind.
 - 🤖 **Built for AI agents.** `CLAUDE.md` + [skills](.claude/skills) so features land the same way every time.
 
-![Main scene — the example module running](screenshots/main.png)
+![The main menu and the example screen in the shared look](screenshots/main.png)
 
 ## Stack
-- Godot 4.6 (Mono / .NET)
+- Godot 4.7 (Mono / .NET)
 - C# (.NET 8.0; Android builds target .NET 9.0)
 - Nullable reference types enabled (`<Nullable>enable</Nullable>`)
 - NUnit + Moq for tests (in [tests/Game.Tests](tests/Game.Tests))
 
 ## Running
-1. Open `project.godot` in Godot 4.6 (the .NET build of the editor).
+1. Open `project.godot` in Godot 4.7 (the .NET build of the editor).
 2. The editor imports assets and builds the C# on its own.
 3. F5 — launches the main scene [level/game_level.tscn](level/game_level.tscn):
    the main menu (**Continue / New Game / Settings / Quit**). New Game opens the example screen — an
@@ -48,7 +51,7 @@ Level ─────► Modules ─────► Common
 (assembles)  (use them)     (knows nobody)
 ```
 
-- **Common** — reusable infrastructure (storage, ids, randomness, files, JSON).
+- **Common** — reusable infrastructure (storage, ids, randomness, files, JSON, translation, shared widgets).
 - **Modules** (e.g. `Example`) — separate features, one folder each, with the layers
   `Domain / Service / UI / UI/Factory`.
 - **Level** — the composition root: [GameLevel](src/Game/Level/GameLevel.cs) wires up

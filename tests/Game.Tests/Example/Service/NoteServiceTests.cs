@@ -1,3 +1,4 @@
+using Game.Game.Common.Domain;
 using Game.Game.Common.Repository;
 using Game.Game.Common.Service;
 using Game.Game.Example.Domain;
@@ -42,6 +43,18 @@ public class NoteServiceTests
         Assert.That(_service.GetChangedAt(), Is.EqualTo(Now));
     }
 
+    // A service text is English and unformatted: the template (an msgid of ru.po) and its values.
+    [Test]
+    public void GetChangeText_SaysNeverUntilTheNoteChanges_ThenTheClockTime()
+    {
+        Assert.That(_service.GetChangeText(), Is.EqualTo(new GameText("Never changed")));
+
+        _service.SetText("hello");
+
+        Assert.That(_service.GetChangeText(), Is.EqualTo(new GameText("Changed at {0:HH:mm:ss}", Now)));
+        Assert.That(_service.GetChangeText().ToString(), Is.EqualTo("Changed at 12:00:00"));
+    }
+
     [Test]
     public void RandomNumber_UsesRandomGenerator()
     {
@@ -58,7 +71,7 @@ public class NoteServiceTests
 
         _service.SetText("hi");
 
-        observer.Verify(o => o.OnTextChanged("hi", Now), Times.Once);
+        observer.Verify(o => o.OnTextChanged("hi"), Times.Once);
     }
 
     [Test]
@@ -70,6 +83,6 @@ public class NoteServiceTests
 
         _service.SetText("hi");
 
-        observer.Verify(o => o.OnTextChanged(It.IsAny<string>(), It.IsAny<DateTime>()), Times.Never);
+        observer.Verify(o => o.OnTextChanged(It.IsAny<string>()), Times.Never);
     }
 }

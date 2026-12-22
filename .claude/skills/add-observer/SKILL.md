@@ -74,7 +74,7 @@ MainMenu ──Continue──► SaveService.Load()      ──┐
                                                     (UIs subscribe in _Ready) → OpenLevel(Main)
 Game ──Esc/Menu──► GameLevel.ReturnToMenu(): Save → OpenLevel(MainMenu) → free game screen
                                              (UIs unsubscribe in _ExitTree)
-                   save failed → "Leave anyway?" → LeaveToMenu() or stay
+                   save failed → "Recent progress will be lost." Leave → LeaveToMenu() / Stay
 ```
 
 - Host game UIs inside the game screen that `GameLevel.EnterGame()` creates — not in a
@@ -87,7 +87,9 @@ Game ──Esc/Menu──► GameLevel.ReturnToMenu(): Save → OpenLevel(MainMe
 - **Serialization still works** — the observer list is a private field, not serialized.
 - **No `virtual`** — the base uses a non-virtual `Notify(Action<TObserver>)` helper.
 - `Level`/`Node`-derived classes can't extend `ObservableState` (single inheritance);
-  they keep a manual `List<IObserver>` like `GameLevel` does with `ILevelObserver`.
+  they keep an `ObserverList<IObserver>` field (`Common/Domain/Observer`) like `GameLevel` does
+  with `ILevelObserver` — never a hand-written `List` + `foreach`: `ObserverList.Notify` lets an
+  observer unsubscribe (or free the publisher's screen) while it is being told.
 
 ## UI → Level (the other direction)
 When the UI must report an intent (navigation, "back to menu") rather than react to state,
@@ -97,23 +99,17 @@ the UI is the publisher and the level the listener:
 // <Module>/UI/Observer/IScoreUIObserver.cs
 public interface IScoreUIObserver { void OnMenuRequested(); }
 
-// in ScoreUI (a Node, so a manual list instead of ObservableState)
-private readonly List<IScoreUIObserver> _observers = [];
+// in ScoreUI (a Node, so an ObserverList instead of ObservableState)
+private readonly ObserverList<IScoreUIObserver> _observers = new();
 
 public void AddObserver(IScoreUIObserver observer)
 {
-    if (!_observers.Contains(observer))
-    {
-        _observers.Add(observer);
-    }
+    _observers.Add(observer);   // once per observer
 }
 
 private void OnMenuPressed()
 {
-    foreach (var observer in _observers)
-    {
-        observer.OnMenuRequested();
-    }
+    _observers.Notify(observer => observer.OnMenuRequested());
 }
 
 // in the hosting level screen, implementing IScoreUIObserver
@@ -141,5 +137,7 @@ _service.AddPoints(5);
 observer.Verify(o => o.OnScoreChanged(5), Times.Once);
 ```
 The generic base (add/remove/idempotent) is already covered by
-[ObservableStateTests](../../../tests/Game.Tests/Common/Domain/ObservableStateTests.cs).
+[ObservableStateTests](../../../tests/Game.Tests/Common/Domain/ObservableStateTests.cs), the list
+(order, changes during a notification) by
+[ObserverListTests](../../../tests/Game.Tests/Common/Domain/ObserverListTests.cs).
 Then run the `verify` skill.

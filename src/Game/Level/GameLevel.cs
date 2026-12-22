@@ -1,8 +1,10 @@
 using Game.Game.Common.Domain;
+using Game.Game.Common.Domain.Observer;
 using Game.Game.Common.Repository;
 using Game.Game.Common.Service;
 using Game.Game.Common.Service.FileHandler;
 using Game.Game.Common.Service.JsonConverter;
+using Game.Game.Common.UI;
 using Game.Game.Example.Domain;
 using Game.Game.Example.Service;
 using Game.Game.Example.UI.Factory;
@@ -13,6 +15,7 @@ using Game.Game.Settings.Domain;
 using Game.Game.Settings.Service;
 using Game.Game.Settings.UI;
 using Game.Game.Settings.UI.Factory;
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -36,7 +39,7 @@ public partial class GameLevel : Node, IGameLevel
     public Enum.Level CurrentLevel { get; private set; } = Enum.Level.MainMenu;
     public Enum.Level PreviousLevel { get; private set; } = Enum.Level.MainMenu;
 
-    private readonly List<ILevelObserver> _observers = [];
+    private readonly ObserverList<ILevelObserver> _observers = new();
 
     // --- Shared infrastructure (Common). Reusable across any project. ---
     private readonly IOsService _osService;
@@ -48,8 +51,11 @@ public partial class GameLevel : Node, IGameLevel
     private readonly ISingleRepository<IdState> _idRepository;
     private readonly IIdService _idService;
 
-    // Central persistence & reset over every state slot.
+    // Central persistence & reset over every state slot. When a change makes the saves players have unreadable or
+    // unplayable, give the file a new name (game_v2.save) and add the name it had to OldSavePaths: Continue reads
+    // only SavePath, and the files nothing reads any more are deleted at the start.
     private const string SavePath = "user://saves/game.save";
+    private static readonly string[] OldSavePaths = [];
     private readonly SaveService _saveService;
     private readonly NewGameService _newGameService;
     private readonly MainMenuUIFactory _mainMenuUiFactory;
@@ -106,6 +112,7 @@ public partial class GameLevel : Node, IGameLevel
             _jsonConverterStateService.Register(slot.StateType);
         }
 
+        DeleteOldSaves();
         _saveService = new SaveService(SavePath, _fileHandlerService, slots);
         _newGameService = new NewGameService(slots);
         _newGameService.Create();
@@ -146,7 +153,12 @@ public partial class GameLevel : Node, IGameLevel
         _canvasLayer.AddChild(mainMenuLevel);
 
         OpenLevel(Enum.Level.MainMenu);
+        RunQaScenario();
     }
+
+    // A QA run's scenario: implemented by a second file of this class that exists only during such a run
+    // (tools/qa/shots.sh, the qa-shots skill). Without it the compiler drops the call above: no code in the game.
+    partial void RunQaScenario();
 
     public bool ContinueGame()
     {
@@ -183,6 +195,32 @@ public partial class GameLevel : Node, IGameLevel
         return isSaved;
     }
 
+    // The saves of older formats and the temporary file of a failed write of each, if still there: removed once, a
+    // failure only logged (none is ever read).
+    private static void DeleteOldSaves()
+    {
+        foreach (var oldPath in OldSavePaths)
+        {
+            DeleteFile(oldPath);
+            DeleteFile(oldPath + ".tmp");
+        }
+    }
+
+    private static void DeleteFile(string path)
+    {
+        if (!FileAccess.FileExists(path))
+        {
+            return;
+        }
+
+        var error = DirAccess.RemoveAbsolute(path);
+
+        if (error != Error.Ok)
+        {
+            GD.PushWarning($"Could not delete the old save file {path}: {error}");
+        }
+    }
+
     public bool ReturnToMenu()
     {
         if (!SaveGame())
@@ -198,13 +236,21 @@ public partial class GameLevel : Node, IGameLevel
     public void LeaveToMenu()
     {
         OpenLevel(Enum.Level.MainMenu);
+        DropGameScreen();
+    }
 
-        if (_gameScreen != null)
+    private void DropGameScreen()
+    {
+        if (_gameScreen == null)
         {
-            _observers.Remove(_gameScreen);
-            _gameScreen.QueueFree();
-            _gameScreen = null;
+            return;
         }
+
+        // Out of the tree at once: the old screen must not run a frame against the next game's states.
+        _observers.Remove(_gameScreen);
+        _canvasLayer.RemoveChild(_gameScreen);
+        _gameScreen.QueueFree();
+        _gameScreen = null;
     }
 
     // Closing the window while playing keeps the progress (a failure is only logged — the game is closing).
@@ -216,10 +262,22 @@ public partial class GameLevel : Node, IGameLevel
         }
     }
 
+    // The game is closing, whichever way (Quit, the window closed, --quit-after): the loads requested ahead but never
+    // taken are taken (Godot drops them unfreed — "ObjectDB instances were leaked at exit"), and the C# wrappers
+    // already dropped (style boxes, timers, tweens) are finalized now, while Godot's C# still runs: one finalized
+    // during its shutdown leaks its object ("Leaked unsafe reference") or trips the FATAL on script_bindings.
+    public override void _ExitTree()
+    {
+        ArtLoader.ReleaseAll();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
     // Built on every entry, after the states were loaded / reset, so its UIs subscribe to the
     // current state objects (Load / New Game replace them).
     private void EnterGame()
     {
+        DropGameScreen();
         _gameScreen = new ExampleLevel(this, _exampleUiFactory);
         _observers.Add(_gameScreen);
         _canvasLayer.AddChild(_gameScreen);
@@ -250,9 +308,6 @@ public partial class GameLevel : Node, IGameLevel
 
     private void Notify(Enum.Level newLevel, Enum.Level oldLevel)
     {
-        foreach (var observer in _observers)
-        {
-            observer.OnLevelOppened(newLevel, oldLevel);
-        }
+        _observers.Notify(observer => observer.OnLevelOppened(newLevel, oldLevel));
     }
 }

@@ -38,6 +38,8 @@ Steps:
      [src/Game/README.md](../../../src/Game/README.md)).
    - Observable? Extend `ObservableState<I<Name>StateObserver>` (see `add-observer`) — the
      observer list is private and not serialized.
+   - No `GameText` in a state: JSON reads its values back as raw elements. Save the data, build
+     the text when it is shown.
 
 2. **Create its repository** in the `GameLevel` constructor — empty, don't seed it there:
    ```csharp
@@ -54,8 +56,12 @@ Steps:
    The factory builds the fresh state for a new game. `NewGameService.Create()` runs once at
    the end of the constructor, so the repository is filled before anything reads it.
    Slot order = save file order; a save whose slots don't match (count or types) is rejected
-   as a whole, so an old save can't half-load — Continue simply does nothing. Once players
-   have saves, append new slots and consider versioning `SavePath`.
+   as a whole, so an old save can't half-load — Continue is inactive. Once players have saves
+   and the format changes incompatibly (a slot added or removed, a field that can't default),
+   version the file: give `SavePath` a new name (`game_v2.save`) and add the name it had to
+   `OldSavePaths` in `GameLevel` — the old file and its `.tmp` are deleted at the start, the new
+   version begins with New Game (see "Save version" in
+   [Level/README.md](../../../src/Game/Level/README.md)).
 
    **Must survive New Game** (player settings, unlocks across runs)? Don't add it to the game
    `slots`; give it its own `SaveService` over its own slot and path, loaded once in the

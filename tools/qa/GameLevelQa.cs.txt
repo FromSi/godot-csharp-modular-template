@@ -1,0 +1,211 @@
+// QA helpers of a screenshot run. tools/qa/shots.sh copies this file to src/Game/Level/GameLevelQa.cs for one run
+// and deletes it afterwards; it is never part of the game (the qa-shots skill). The scenario is a second file with
+// `partial void RunQaScenario()`, which calls the helpers below:
+//
+//   Do(after, action)      a step `after` seconds past the previous one; an exception is printed, the run goes on
+//   Shoot(after, name)     a screenshot of the window: <QA_OUT>/<QA_PREFIX>-<size>-<name>.png
+//   Mouse(position)        moves the pointer (hover, a tooltip); viewport coordinates, as Control.GetGlobalRect()
+//   Click(position), Click(control)   a mouse press and release
+//   Press(action)          an input action pressed and released ("ui_cancel" — Esc, "ui_accept" — Enter)
+//   Find<T>(text)          the first visible control of the type (with this text); throws when there is none
+//   FindAll<T>()           every visible control of the type
+//   Log(text)              a line in the run's output
+//   Quit(after)            waits for the screenshots to be written and closes the game
+//
+// Environment: QA_SIZE (1920x1080), QA_LANG (en), QA_OUT (the folder for the screenshots), QA_PREFIX (shot).
+using Game.Game.Settings.Service;
+using Game.Game.Settings.UI;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+
+namespace Game.Game.Level;
+
+public partial class GameLevel
+{
+    private readonly List<Task> _qaWrites = [];
+    private double _qaTime;
+    private string _qaOut = "";
+    private string _qaPrefix = "";
+    private bool _isQaReady;
+
+    private void Do(double after, Action action)
+    {
+        QaSetUp();
+        _qaTime += after;
+        GetTree().CreateTimer(_qaTime).Timeout += () => QaStep(action);
+    }
+
+    // The picture is taken on the main thread once the frame is drawn; the PNG is written on a worker thread (a
+    // 3200 × 1800 one takes about half a second: on the main thread the game would stand still that long).
+    private void Shoot(double after, string name)
+    {
+        Do(after, () => QaShoot(name));
+    }
+
+    private async void QaShoot(string name)
+    {
+        try
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+            var image = GetViewport().GetTexture().GetImage();
+            var file = $"{_qaPrefix}-{image.GetWidth()}x{image.GetHeight()}-{name}.png";
+            var path = System.IO.Path.Combine(_qaOut, file);
+
+            _qaWrites.Add(Task.Run(() => image.SavePng(path)));
+            Log($"shot {path}");
+        }
+        catch (Exception exception)
+        {
+            Log($"shot {name} failed: {exception.Message}");
+        }
+    }
+
+    private void Mouse(Vector2 position)
+    {
+        GetViewport().PushInput(new InputEventMouseMotion { Position = position, GlobalPosition = position }, true);
+    }
+
+    private void Click(Vector2 position, MouseButton button = MouseButton.Left)
+    {
+        Mouse(position);
+
+        foreach (var isPressed in new[] { true, false })
+        {
+            GetViewport().PushInput(new InputEventMouseButton
+            {
+                Position = position,
+                GlobalPosition = position,
+                ButtonIndex = button,
+                Pressed = isPressed,
+            }, true);
+        }
+    }
+
+    private void Click(Control control)
+    {
+        Click(control.GetGlobalRect().GetCenter());
+    }
+
+    private void Press(string action)
+    {
+        Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = true });
+        Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = false });
+    }
+
+    // A plain control text is found by its English msgid in any language (Godot translates it when it draws); a
+    // text built with Localize is found as shown.
+    private T Find<T>(string? text = null) where T : Control
+    {
+        return FindAll<T>().FirstOrDefault(control => text == null || QaText(control) == text)
+            ?? throw new InvalidOperationException(
+                $"no visible {typeof(T).Name}{(text == null ? "" : $" \"{text}\"")}");
+    }
+
+    private List<T> FindAll<T>() where T : Control
+    {
+        var found = new List<T>();
+        QaCollect(this, found);
+
+        return found;
+    }
+
+    private void Log(string text)
+    {
+        GD.Print($"QA: {text}");
+    }
+
+    private void Quit(double after)
+    {
+        Do(after, () =>
+        {
+            Task.WaitAll(_qaWrites.ToArray());
+            Log("done");
+            GetTree().Quit();
+        });
+    }
+
+    private void QaSetUp()
+    {
+        if (_isQaReady)
+        {
+            return;
+        }
+
+        _isQaReady = true;
+
+        // The run changes settings and writes saves: only in a data folder of its own (shots.sh sets it).
+        if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("XDG_DATA_HOME")))
+        {
+            GD.PrintErr("QA: XDG_DATA_HOME is not set — run the scenario through tools/qa/shots.sh");
+            GetTree().Quit(1);
+
+            throw new InvalidOperationException("QA run without a data folder of its own");
+        }
+
+        _qaOut = System.Environment.GetEnvironmentVariable("QA_OUT") ?? OS.GetUserDataDir();
+        _qaPrefix = System.Environment.GetEnvironmentVariable("QA_PREFIX") ?? "shot";
+        System.IO.Directory.CreateDirectory(_qaOut);
+
+        var code = System.Environment.GetEnvironmentVariable("QA_LANG") ?? "en";
+        var language = SettingsService.Languages.FirstOrDefault(offered => offered.Code == code)
+            ?? throw new InvalidOperationException($"QA_LANG={code}: the settings offer no such language");
+
+        // Saved too (in the run's own data folder), so the settings screen shows the language the texts are in.
+        _settingsService.SetLanguage(language);
+        GameLanguage.Apply(language);
+
+        var size = (System.Environment.GetEnvironmentVariable("QA_SIZE") ?? "1920x1080").Split('x');
+        var window = GetWindow();
+        var wanted = new Vector2I(int.Parse(size[0]), int.Parse(size[1]));
+
+        window.Mode = Window.ModeEnum.Windowed;
+        window.Size = wanted;
+        window.Position = DisplayServer.ScreenGetPosition(window.CurrentScreen);
+        Do(0.3, () =>
+        {
+            if (GetWindow().Size != wanted)
+            {
+                Log($"asked for a window of {wanted.X}x{wanted.Y}, got {GetWindow().Size.X}x{GetWindow().Size.Y}");
+            }
+        });
+    }
+
+    private void QaStep(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception exception)
+        {
+            Log($"step failed: {exception.Message}");
+        }
+    }
+
+    private static void QaCollect<T>(Node node, List<T> found) where T : Control
+    {
+        if (node is T control && control.IsVisibleInTree())
+        {
+            found.Add(control);
+        }
+
+        foreach (var child in node.GetChildren())
+        {
+            QaCollect(child, found);
+        }
+    }
+
+    private static string? QaText(Control control)
+    {
+        return control switch
+        {
+            Button button => button.Text,
+            Label label => label.Text,
+            LineEdit edit => edit.PlaceholderText,
+            _ => null,
+        };
+    }
+}

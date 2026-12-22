@@ -50,9 +50,13 @@ public partial class MainMenuLevel : Control, ILevelObserver, IMainMenuUIObserve
     }
 
     // IMainMenuUIObserver
+    // A save that exists but doesn't load: Continue goes inactive instead of silently doing nothing.
     public void OnContinuePressed()
     {
-        _gameLevel.ContinueGame();
+        if (!_gameLevel.ContinueGame())
+        {
+            _menu?.RefreshContinue();
+        }
     }
 
     public void OnNewGamePressed()

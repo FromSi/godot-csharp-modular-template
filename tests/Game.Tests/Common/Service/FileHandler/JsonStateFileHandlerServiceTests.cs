@@ -16,6 +16,8 @@ public class JsonStateFileHandlerServiceTests
 {
     private const string Path = "user://saves/game.save";
     private const string TempPath = Path + ".tmp";
+    private const string RootPath = "user://settings.json";
+    private const string RootTempPath = RootPath + ".tmp";
     private const string Json = "[{\"_cls\":\"Note\"}]";
 
     private Mock<IOsService> _os = null!;
@@ -97,6 +99,39 @@ public class JsonStateFileHandlerServiceTests
         _fileSystem.Verify(s => s.Open(It.IsAny<string>(), It.IsAny<FileAccess.ModeFlags>()), Times.Never);
     }
 
+    // "user:/" is a relative path to Godot: it would make a folder "user:" where the game was started.
+    [Test]
+    public void Store_AFileInTheRootNeedsNoFolderMade()
+    {
+        SetUpRootFile();
+        _fileSystem.Setup(s => s.DirExists("user://")).Returns(true);
+
+        Assert.That(_service.Store([], RootPath), Is.EqualTo(FileError.Ok));
+
+        _fileSystem.Verify(s => s.MakeDirRecursive(It.IsAny<string>()), Times.Never);
+    }
+
+    [Test]
+    public void Store_AMissingRootIsMadeByItsWholeName()
+    {
+        SetUpRootFile();
+
+        Assert.That(_service.Store([], RootPath), Is.EqualTo(FileError.Ok));
+
+        _fileSystem.Verify(s => s.MakeDirRecursive("user://"), Times.Once);
+        _fileSystem.Verify(s => s.MakeDirRecursive(It.IsAny<string>()), Times.Once);
+    }
+
+    [Test]
+    public void Store_MakesTheMissingFolderOfTheFile()
+    {
+        _fileSystem.Setup(s => s.DirExists("user://saves")).Returns(false);
+
+        Assert.That(_service.Store([], Path), Is.EqualTo(FileError.Ok));
+
+        _fileSystem.Verify(s => s.MakeDirRecursive("user://saves"), Times.Once);
+    }
+
     [Test]
     public void Exists_AsksTheFileSystem()
     {
@@ -104,5 +139,12 @@ public class JsonStateFileHandlerServiceTests
 
         Assert.That(_service.Exists(Path), Is.True);
         Assert.That(_service.Exists("user://saves/other.save"), Is.False);
+    }
+
+    private void SetUpRootFile()
+    {
+        _fileSystem.Setup(s => s.FileExists(RootTempPath)).Returns(true);
+        _fileSystem.Setup(s => s.Open(RootTempPath, It.IsAny<FileAccess.ModeFlags>())).Returns(_file.Object);
+        _fileSystem.Setup(s => s.Rename(RootTempPath, RootPath)).Returns(FileError.Ok);
     }
 }

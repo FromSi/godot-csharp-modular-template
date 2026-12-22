@@ -12,6 +12,7 @@ namespace Game.Game.Settings.UI;
 /// Goes through the <see cref="Window"/> node, not <c>DisplayServer</c>: only then does the
 /// root viewport learn its new size and stretch the layout instead of leaving a black margin.
 /// A window never goes past the usable area (screen minus taskbar), so its title bar stays visible.
+/// Inside the editor's Game tab (an embedded run) the window can't change, so nothing is applied there.
 /// </summary>
 public static class GameWindow
 {
@@ -23,8 +24,19 @@ public static class GameWindow
         return new Resolution(size.X, size.Y);
     }
 
+    // Run inside the editor's Game tab: window mode and size are not supported there.
+    public static bool IsEmbedded()
+    {
+        return Engine.IsEmbeddedInEditor();
+    }
+
     public static void Apply(Window window, ISettingsService settingsService)
     {
+        if (IsEmbedded())
+        {
+            return;
+        }
+
         if (settingsService.GetDisplayMode() == DisplayMode.Fullscreen)
         {
             window.Mode = Window.ModeEnum.Fullscreen;

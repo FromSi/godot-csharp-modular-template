@@ -30,11 +30,16 @@ Steps (current name is `Game`):
    - Simplest: keep the `src/Game/` folder → new prefix becomes `<NewName>.Game.*`.
    - Or rename the folder `src/Game` → `src/<NewName>` for a `<NewName>.<NewName>.*` prefix (more churn).
    - Do a global replace of the namespace prefix across `src/**` and `tests/**` accordingly, plus `using` statements.
+   - The QA scenario files are C# kept as text, so a `*.cs` search misses them: replace the prefix in
+     `tools/qa/GameLevelQa.cs.txt` and `tools/qa/scenarios/*.cs.txt` too (and in the sample of the
+     `qa-shots` skill). `tools/qa/shots.sh` finds the `.csproj` itself; if `src/Game` was renamed,
+     fix its `level=` path.
 
 4. **Scene/script refs** — `level/game_level.tscn` references the root script by `uid`, not by name, so it survives. Just confirm it still loads.
 
 5. **Docs** — update root [README.md](../../../README.md) and [CLAUDE.md](../../../CLAUDE.md) references to the old name where relevant.
 
-6. **Delete build artifacts** (`bin/`, `obj/`, `.godot/mono/`) to avoid stale references, then run the `verify` skill.
+6. **Delete build artifacts** (`bin/`, `obj/`, `.godot/mono/`) to avoid stale references, then run the `verify` skill
+   and `tools/qa/shots.sh smoke` (it compiles the QA text files against the new names).
 
 Prefer the least-churn option (keep `src/Game/` folder, change only the assembly prefix) unless the user explicitly wants the folder renamed. Confirm the plan before doing the global replace.

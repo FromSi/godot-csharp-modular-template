@@ -17,7 +17,8 @@ Checklist:
    - `Repository` — knows State only.
    - `Service` — knows Repository (interfaces from `Common`); **no Godot**.
    - `UI` — knows Service + State + `Common/UI`; Godot allowed here.
-   - `Common/UI` — shared Godot widgets only, no game logic, no module types.
+   - `Common/UI` — shared Godot widgets only, no game logic, no module types; colors shared by
+     screens come from `UITheme`, not from a literal repeated in modules.
    - `Level` — knows Factories and module Services; the only place wiring happens.
    - Flag any `using Godot;` in Domain/Service/Repository and in `Level/Adapter/`.
    - **No module references another module** (`using Game.Game.<OtherModule>` inside a module).
@@ -51,8 +52,21 @@ Checklist:
 9. **Texts** (see "Texts and translation" in [src/Game/README.md](../../../src/Game/README.md)) —
    every player-facing text is English in code and has an entry in `locale/ru.po` (and every other
    `locale/*.po`); a text with values goes through `Localize.Format` with a whole-sentence template,
-   no `$"..."` / `+` / `string.Format` for what the player sees; `Domain`/`Service` return English and
-   never translate (no `TranslationServer` / `Tr` / `Localize` outside `UI` and `Level` screens); data
+   no `$"..."` / `+` / `string.Format` / `string.Join` building what the player sees from words (only a
+   template without words — `"{0}: {1}"` — may join texts that are already translated, and it is no
+   msgid); a word that changes its form in Russian (case, gender, plural) goes in as its own form's
+   msgid or a whole template per value, never its base name glued in; a `Domain`/`Service` text with values
+   is a `GameText` (never a sentence built there, never kept in a saved state); decimal numbers go
+   through `Localize` (`Format` with a `double`, or `Number`; no `ToString()` / `Replace('.', ',')`);
+   `Domain`/`Service` return English and
+   never translate (no `TranslationServer` / `Tr` / `Localize` outside `UI` and `Level` screens); a
+   text drawn (`DrawString`) or measured (`GetStringSize`) is translated first; a label showing what the
+   player typed has `AutoTranslateMode = Disabled`; Russian speaks to the player as «ты», never «вы»;
+   no glyph the font lacks (`★`, `→`, `▼`, `►` — draw it, `Common/UI/StarMark`); prose for the
+   player (hints, tutorial steps, refusal reasons) is plain in English and in Russian — only words,
+   commas and periods, no dashes, colons, quotes, arrows, `+` / `=` / `×`, formulas or needless
+   numbers, ordinals in words — and is listed in `TranslationTests.Prose()` (compact stat lines like
+   "+4/s" keep their own style); data
    texts shown as is are in `TranslationTests.EveryDataTextIsTranslated`; nothing generated from
    untranslated words; no tautology within a text or between texts shown together; every
    `LineEdit` / `TextEdit` has `ContextMenuEnabled = false` (its menu is Godot's English) unless

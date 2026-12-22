@@ -20,6 +20,6 @@ public class NoteState : ObservableState<INoteStateObserver>
     {
         Text = text;
         ChangedAt = changedAt;
-        Notify(observer => observer.OnTextChanged(text, changedAt));
+        Notify(observer => observer.OnTextChanged(text));
     }
 }

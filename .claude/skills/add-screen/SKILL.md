@@ -55,7 +55,8 @@ Then:
    ```
    Layout and data come from the module's UI (via its factory) — the screen only decides
    *when to show* and *where to navigate*. Texts the screen shows itself (a dialog, like
-   `ExampleLevel`'s "Leave anyway?") are English and go to `locale/ru.po` too — see
+   `ExampleLevel`'s "Recent progress will be lost." with Leave / Stay — a `ConfirmDialog` from
+   `Common/UI`, never the engine's `ConfirmationDialog`) are English and go to `locale/ru.po` too — see
    "Texts and translation" in [src/Game/README.md](../../../src/Game/README.md).
 
 3. **Register it** in [GameLevel](../../../src/Game/Level/GameLevel.cs):
@@ -68,7 +69,8 @@ Then:
    - game screen — in `EnterGame()` the same three lines, keep the reference in a field and
      undo them in `LeaveToMenu()` (`_observers.Remove(...)`, `QueueFree()`, field = `null`).
      It also gets `ShowSaveResult(bool)` (called by `GameLevel.SaveGame()`) and, on a failed
-     `ReturnToMenu()`, asks "Leave anyway?" → `LeaveToMenu()` (see `ExampleLevel`).
+     `ReturnToMenu()`, warns "Recent progress will be lost." (Leave → `LeaveToMenu()` / Stay; see
+     `ExampleLevel`).
    - an overlay over a session screen (like Settings over the menu) — create it in that
      screen's `_Ready`, hidden, and toggle `Visible` from the intents.
 
@@ -76,6 +78,7 @@ Then:
    `_gameLevel.ReturnToMenu()` (it saves; `false` = the save failed, ask the player), not
    `OpenLevel(MainMenu)`. Save from a game screen only via `_gameLevel.SaveGame()`.
 
-5. **Verify** with the `verify` skill, then `run-godot` to see it.
+5. **Verify** with the `verify` skill, then `qa-shots` to see it (a scenario that opens the screen;
+   `run-godot` for a quick look).
 
 A screen only decides *when to show*. Feature data/logic/layout belong in a module (`add-module`).

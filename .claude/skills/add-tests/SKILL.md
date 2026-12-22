@@ -19,7 +19,10 @@ Rules:
 2. **Mock `Common` interfaces** with Moq — `IIdService`, `IRandomGeneratorService`,
    `IClockService`, `IJsonStateFileHandlerService`, and other modules' service interfaces /
    the consumer-side interfaces adapters implement. Use real in-memory repositories
-   (`SingleRepository<T>`) for the module's own state.
+   (`SingleRepository<T>`) for the module's own state. A test that plays many random steps takes
+   the ready repeatable random instead of a mock —
+   [SeededRandom](../../../tests/Game.Tests/Common/Service/SeededRandom.cs)
+   (`new SeededRandom(seed)`: the same rolls on every run; `Clone()` goes on like the original).
 
 3. **Build everything mutable in `[SetUp]`, never in field initializers.** NUnit creates
    **one instance of the fixture class for all its tests**; a field initialized inline
@@ -39,6 +42,12 @@ Rules:
    [JsonConverterStateServiceTests](../../../tests/Game.Tests/Common/Service/JsonConverterStateServiceTests.cs).
    **New data texts shown as is** (a seed's names, an enum shown by name) → add them to
    `EveryDataTextIsTranslated` in [TranslationTests](../../../tests/Game.Tests/Locale/TranslationTests.cs).
+   **New prose for the player** (a hint, a tutorial step, the reason a button refuses) → add it to
+   `Prose()` there: `ProseIsPlainInEnglishAndRussian` keeps it to words, commas and periods in both
+   languages (and it counts as a data text, so its translation can't go missing);
+   `RussianSpeaksToThePlayerAsTy` fails on any Russian text that says «вы» or uses a plural imperative.
+   **A service text** is English: assert the English msgid, or for a `GameText` its template and
+   values (`Is.EqualTo(new GameText("Level {0} reached", 4))`), never a translation.
 
 7. **No redundant tests** — don't test framework code, trivial getters, or Godot behavior.
    Keep tests current with the code.

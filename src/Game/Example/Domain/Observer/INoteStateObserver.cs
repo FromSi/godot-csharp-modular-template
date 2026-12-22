@@ -1,5 +1,3 @@
-using System;
-
 namespace Game.Game.Example.Domain.Observer;
 
 /// <summary>
@@ -8,5 +6,5 @@ namespace Game.Game.Example.Domain.Observer;
 /// </summary>
 public interface INoteStateObserver
 {
-    void OnTextChanged(string text, DateTime changedAt);
+    void OnTextChanged(string text);
 }

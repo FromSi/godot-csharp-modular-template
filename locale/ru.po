@@ -8,6 +8,10 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+# Common: shared widgets
+msgid "Close"
+msgstr "Закрыть"
+
 # Main menu
 msgid "Game"
 msgstr "Игра"
@@ -43,15 +47,15 @@ msgstr "Разрешение"
 msgid "Language"
 msgstr "Язык"
 
-msgid "Back"
-msgstr "Назад"
+msgid "The game runs inside the editor (the Game tab): display mode and resolution don't change there. Run the game on its own or turn off “Embed Game on Next Play” in the Game tab."
+msgstr "Игра запущена внутри редактора (вкладка Game): там режим экрана и разрешение не меняются. Запусти игру отдельно или выключи «Embed Game on Next Play» во вкладке Game."
 
 # Game screen: leaving after a failed save
-msgid "The progress since the last save will be lost. Leave anyway?"
-msgstr "Прогресс с последнего сохранения будет потерян. Всё равно выйти?"
+msgid "Recent progress will be lost."
+msgstr "Последние изменения пропадут."
 
-msgid "Exit without saving"
-msgstr "Выйти без сохранения"
+msgid "Leave"
+msgstr "Выйти"
 
 msgid "Stay"
 msgstr "Остаться"
@@ -72,14 +76,17 @@ msgstr "Сохранить"
 msgid "Menu"
 msgstr "Меню"
 
-msgid "Random number generated (press Save to store it)"
-msgstr "Случайное число готово (нажмите «Сохранить», чтобы его записать)"
+msgid "Random number generated. Press Save to store it."
+msgstr "Случайное число готово. Нажми Сохранить, чтобы записать его."
 
 msgid "Saved"
 msgstr "Сохранено"
 
-msgid "Current value: {0} (changed at {1:HH:mm:ss})"
-msgstr "Текущее значение: {0} (изменено в {1:HH:mm:ss})"
+msgid "Current value: {0}"
+msgstr "Текущее значение: {0}"
 
-msgid "Current value: {0} (never changed)"
-msgstr "Текущее значение: {0} (не менялось)"
+msgid "Changed at {0:HH:mm:ss}"
+msgstr "Изменено в {0:HH:mm:ss}"
+
+msgid "Never changed"
+msgstr "Не менялось"

@@ -18,12 +18,11 @@ The game screen opened by the main menu's Continue / New Game: an input field an
 
 - **Random** — puts a random number into the field (`IRandomGeneratorService` from `Common`);
 - every change of the note is stamped with the time from `IClockService` (`NoteState.ChangedAt`);
-  the label shows it — "changed at 12:34:56" or "never changed";
+  the line under the value shows it — "Changed at 12:34:56" or "Never changed";
 - **Save** — commits the field's value to the note and asks the level to save
   (`GameLevel.SaveGame()`); the status line shows "Saved" or a red "Could not save the game";
 - **Menu** (or Esc) — raises a UI intent to the level (see below), which saves and returns
-  to the main menu; if the save fails, it warns that the progress will be lost and asks
-  "Leave anyway?".
+  to the main menu; if the save fails, it warns "Recent progress will be lost." (Leave / Stay).
 
 Load and New Game are not here — they are the menu's Continue / New Game, done *before* this
 screen is built (see [../Level/README.md](../Level/README.md)).
@@ -48,12 +47,25 @@ save system (`SaveService`). `NoteService` itself does no file I/O — it only
 owns the in-memory note.
 
 `ExampleUI` subscribes once in `_Ready` (and renders the current value), unsubscribes in
-`_ExitTree`; the "Current value" label then changes only through `OnTextChanged`.
+`_ExitTree`; the "Current value" label and the line under it then change only through
+`OnTextChanged(text)` — the time of the change is not passed along: the line asks the service
+for its text.
 
-Texts: the buttons, the placeholder and the status line are plain control texts; the "Current
-value" label carries values — `Localize.Format("Current value: {0} (changed at {1:HH:mm:ss})", …)`.
+Texts: the buttons, the placeholder and the status line are plain control texts. The two texts
+with values show both ways such a text is built:
+- in the UI — `Localize.Format("Current value: {0}", text)`: the template is written where it is shown;
+- in the service — `NoteService.GetChangeText()` returns a `GameText`
+  (`new GameText("Changed at {0:HH:mm:ss}", changedAt)` or `new GameText("Never changed")`): the
+  service decides what to say and stays engine-free, the UI shows it with `Localize.Format(text)`.
+
 Their translations are the `# Example` section of [locale/ru.po](../../../locale/ru.po); a module
 copied from this one adds its own. How it works — [Texts and translation](../README.md#texts-and-translation).
+
+Shared look and widgets from `Common/UI` (see [../Common/README.md](../Common/README.md)): the
+screen's root takes `UITheme.Create()` and stands on `UITheme.Background`, like the menu; the value
+is a `FitLabel` — a long number shrinks its font instead of widening the column —, the status line
+wraps inside the column (its two lines are kept free, so nothing jumps), the failed save's red is
+`UITheme.Error`; the level's exit question is a `ConfirmDialog`.
 
 ## Module files
 
@@ -62,7 +74,7 @@ copied from this one adds its own. How it works — [Texts and translation](../R
 | [Domain/NoteState.cs](Domain/NoteState.cs) | Domain | observable state: a text + when it last changed |
 | [Domain/Observer/INoteStateObserver.cs](Domain/Observer/INoteStateObserver.cs) | Domain | state → UI listener contract |
 | [Service/INoteService.cs](Service/INoteService.cs) | Service | logic contract |
-| [Service/NoteService.cs](Service/NoteService.cs) | Service | in-memory note: get / set (time-stamped) / random / (un)subscribe (no file I/O) |
+| [Service/NoteService.cs](Service/NoteService.cs) | Service | in-memory note: get / set (time-stamped) / random / when it changed as a `GameText` / (un)subscribe (no file I/O) |
 | [UI/ExampleUI.cs](UI/ExampleUI.cs) | UI | screen: field + buttons; observes state, publishes UI intents |
 | [UI/Observer/IExampleUIObserver.cs](UI/Observer/IExampleUIObserver.cs) | UI | UI → Level intent contract |
 | [UI/Factory/ExampleUIFactory.cs](UI/Factory/ExampleUIFactory.cs) | UI | builds the UI with dependency injection |
@@ -104,5 +116,5 @@ For how `Store`/`Load` work, type registration, `user://`, and the central `Save
 
 Engine-free logic is covered without a real disk:
 [NoteServiceTests](../../../tests/Game.Tests/Example/Service/NoteServiceTests.cs) (in-memory
-note + observer) and [JsonConverterStateServiceTests](../../../tests/Game.Tests/Common/Service/JsonConverterStateServiceTests.cs)
+note + observer, the `GameText` by its template and values) and [JsonConverterStateServiceTests](../../../tests/Game.Tests/Common/Service/JsonConverterStateServiceTests.cs)
 (`NoteState` survives a real JSON round trip). We test the `Service` precisely because it isn't tied to Godot.

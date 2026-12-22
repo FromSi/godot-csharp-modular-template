@@ -12,7 +12,7 @@ player's choice; loading, resetting and navigation are done by the level.
 
 | File | Layer | What it does |
 |------|-------|--------------|
-| [UI/MainMenuUI.cs](UI/MainMenuUI.cs) | UI | centered column: title + four buttons; `RefreshContinue()`, `ShowSaveFailed()` |
+| [UI/MainMenuUI.cs](UI/MainMenuUI.cs) | UI | centered column: title + four buttons, in the shared look (`UITheme.Create()` over `UITheme.Background`); `RefreshContinue()`, `ShowSaveFailed()` |
 | [UI/Observer/IMainMenuUIObserver.cs](UI/Observer/IMainMenuUIObserver.cs) | UI | UI → Level intents |
 | [UI/Factory/MainMenuUIFactory.cs](UI/Factory/MainMenuUIFactory.cs) | UI | builds the UI with `SaveService` |
 

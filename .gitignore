@@ -42,3 +42,13 @@ BenchmarkDotNet.Artifacts/
 # OS
 .DS_Store
 Thumbs.db
+
+# Agent worktrees
+.claude/worktrees/
+
+# Python bytecode
+__pycache__/
+
+# QA scenario of a screenshot run (tools/qa/shots.sh): exists only during the run
+src/Game/Level/GameLevelQa*.cs
+src/Game/Level/GameLevelQa*.cs.uid

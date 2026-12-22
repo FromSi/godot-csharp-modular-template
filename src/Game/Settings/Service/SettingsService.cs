@@ -33,7 +33,10 @@ public class SettingsService : ISettingsService
 
     // English first: the texts are written in it, and it is the default. Each other language has its
     // translation in locale/<code>.po; a name is shown in its own language.
-    public static readonly IReadOnlyList<Language> Languages = [new("en", "English"), new("ru", "Русский")];
+    public static readonly IReadOnlyList<Language> Languages =
+    [
+        new("en", "English", "."), new("ru", "Русский", ","),
+    ];
 
     private readonly ISingleRepository<SettingsState> _repository;
     private readonly ISettingsStore _store;

@@ -1,4 +1,5 @@
 using Game.Game.Common.Enum;
+using System;
 using System.IO;
 using FileAccess = Godot.FileAccess;
 
@@ -12,6 +13,7 @@ namespace Game.Game.Common.Service.FileHandler;
 public abstract class FileHandlerService
 {
     private const string TempSuffix = ".tmp";
+    private const string SchemeMark = "://";
     private const string EncryptionKey = "2f207ce7395badbdde6d92386b1650a7d18a15d24dca9d2eb40f6c9a4f8e27b6";
 
     protected readonly IOsService OsService;
@@ -99,9 +101,7 @@ public abstract class FileHandlerService
 
     private FileError CheckAndCreateDir(string filePath, bool create)
     {
-        var dirPath = filePath.Contains("://")
-            ? filePath[..filePath.LastIndexOf('/')]
-            : Path.GetDirectoryName(filePath) ?? "";
+        var dirPath = DirectoryOf(filePath);
 
         if (dirPath == "" || FileSystemService.DirExists(dirPath))
         {
@@ -109,5 +109,22 @@ public abstract class FileHandlerService
         }
 
         return !create ? FileError.CantCreate : FileSystemService.MakeDirRecursive(dirPath);
+    }
+
+    // A file right in a root ("user://settings.json") is in the root itself, "user://". Cut at the last slash it
+    // would be "user:/", a relative path to Godot: a folder "user:" made where the game was started.
+    private static string DirectoryOf(string filePath)
+    {
+        var scheme = filePath.IndexOf(SchemeMark, StringComparison.Ordinal);
+
+        if (scheme < 0)
+        {
+            return Path.GetDirectoryName(filePath) ?? "";
+        }
+
+        var rootLength = scheme + SchemeMark.Length;
+        var lastSlash = filePath.LastIndexOf('/');
+
+        return lastSlash < rootLength ? filePath[..rootLength] : filePath[..lastSlash];
     }
 }

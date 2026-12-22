@@ -1,0 +1,34 @@
+// The smoke scenario: the menu, the settings (a drop-down opened, closed with Esc), a new game, back to the menu.
+// It uses no type of a module's game screen, so it works for any game built on the template. Copy it as a start
+// for your own: tools/qa/shots.sh <file> "<sizes>".
+using Game.Game.Settings.UI;
+using System.Linq;
+using Godot;
+
+namespace Game.Game.Level;
+
+public partial class GameLevel
+{
+    partial void RunQaScenario()
+    {
+        Shoot(0.5, "menu");
+
+        Do(0.2, () => Click(Find<Button>("Settings")));
+        Shoot(0.4, "settings");
+        Do(0.2, () => FindAll<OptionButton>().Last().ShowPopup());
+        Shoot(0.4, "settings-languages");
+        Do(0.2, () => FindAll<OptionButton>().Last().GetPopup().Hide());
+        Do(0.2, () => Press("ui_cancel"));
+        Do(0.2, () => Log($"settings closed with Esc: {FindAll<SettingsUI>().Count == 0}"));
+
+        Do(0.2, () => Click(Find<Button>("New Game")));
+        Shoot(0.5, "game");
+        Do(0.2, () => Log($"new game opened the game screen: {CurrentLevel == Enum.Level.Main}"));
+
+        Do(0.2, () => Press("ui_cancel"));
+        Shoot(0.5, "menu-after-game");
+        Do(0.2, () => Log($"Esc saved and returned to the menu: {CurrentLevel == Enum.Level.MainMenu}"));
+
+        Quit(0.3);
+    }
+}

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Game.Game.Common.Domain.Observer;
 
@@ -8,19 +7,16 @@ namespace Game.Game.Common.Domain.Observer;
 /// A concrete state extends it with a specific observer interface and calls
 /// <see cref="Notify"/> whenever something changes.
 ///
-/// The observer list is a private field, so it is never serialized — an
-/// <see cref="ObservableState{TObserver}"/> can still be a plain saved POCO.
+/// The observers are kept in a private <see cref="ObserverList{TObserver}"/>, so they are never
+/// serialized — an <see cref="ObservableState{TObserver}"/> can still be a plain saved POCO.
 /// </summary>
 public abstract class ObservableState<TObserver> : IObservableState<TObserver>
 {
-    private readonly List<TObserver> _observers = [];
+    private readonly ObserverList<TObserver> _observers = new();
 
     public void AddObserver(TObserver observer)
     {
-        if (!_observers.Contains(observer))
-        {
-            _observers.Add(observer);
-        }
+        _observers.Add(observer);
     }
 
     public void RemoveObserver(TObserver observer)
@@ -30,9 +26,6 @@ public abstract class ObservableState<TObserver> : IObservableState<TObserver>
 
     protected void Notify(Action<TObserver> notification)
     {
-        foreach (var observer in _observers)
-        {
-            notification(observer);
-        }
+        _observers.Notify(notification);
     }
 }

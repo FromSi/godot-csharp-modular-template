@@ -26,7 +26,12 @@ The root `Node` of the main scene ([../../../level/game_level.tscn](../../../lev
 - **in `_Ready`** it applies the saved window settings and language (`GameWindow.Apply`,
   `GameLanguage.Apply` — before any screen is built, so every text appears in that language),
   adds the F11 / Alt+Enter hotkey node, creates the start screens (main menu, quit), subscribes
-  them to level changes and opens `MainMenu`;
+  them to level changes and opens `MainMenu`; its last line calls `RunQaScenario()` — a partial
+  method with no body, so the compiler drops the call. A screenshot run adds the body in a second
+  file of the class for the time of the run (`tools/qa/shots.sh`, the
+  [qa-shots](../../../.claude/skills/qa-shots/SKILL.md) skill); the level screens are kept in an
+  [ObserverList](../Common/Domain/Observer/ObserverList.cs), so one may leave the list while the
+  level changes;
 - **`ContinueGame()` / `StartNewGame()`** load the save or reset every state slot, then
   build the game screen and open `Main` — so its UIs subscribe to the loaded / fresh
   states; **`ReturnToMenu()`** (Esc) saves, opens `MainMenu` and frees the game screen (it
@@ -34,12 +39,27 @@ The root `Node` of the main scene ([../../../level/game_level.tscn](../../../lev
   **`LeaveToMenu()`** leaves without saving (after the player confirmed);
   **`SaveGame()`** writes the save — also from `_Notification` when the window is closed
   during play.
+- **`DropGameScreen()`** takes the game screen out of the tree at once (`RemoveChild`, then
+  `QueueFree`): a queued node still runs until the frame ends, and the old screen must not run it
+  against the next game's states. `LeaveToMenu()` calls it, and `EnterGame()` calls it first, so
+  entering a game from a game (a restart) needs nothing more.
+- **Save version** — the game's file is `SavePath`, `user://saves/game.save`. When a change makes
+  the saves players have unreadable or unplayable (slots added or removed, new rules), give the
+  file a new name (`game_v2.save`) and add the name it had to `OldSavePaths`: Continue reads only
+  `SavePath`, so the new version starts with New Game, and `DeleteOldSaves()` removes the old
+  files and their `.tmp` at the start (a failure is only logged). The list is empty until then.
 - **Save failures** — `SaveGame()` returns `false`, logs `GD.PushError`, sets
   `IsLastSaveFailed` and tells the game screen (`ShowSaveResult`); the next good save clears
   it. The menu shows "Could not save the game" while it is set (after an exit without saving).
 - **Settings** — a separate `SaveService` over the `SettingsState` slot alone, path
   `user://settings.json`, loaded once in the constructor (fresh when missing). New Game never
   touches it. See [Settings](../Settings/README.md).
+- **in `_ExitTree`** (the game closing, whichever way: Quit, the window closed, `--quit-after`) it
+  takes the loads requested ahead but never used (`ArtLoader.ReleaseAll`: Godot drops an untaken
+  load unfreed — "ObjectDB instances were leaked at exit") and finalizes the C# wrappers already
+  dropped while Godot's C# still runs (`GC.Collect`, `WaitForPendingFinalizers`): one finalized
+  during its shutdown leaks its object ("Leaked unsafe reference") or trips the FATAL on
+  `script_bindings`.
 
 Switching happens via `OpenLevel(...)` / `OpenPreviousLevel()`: they change
 `CurrentLevel` and notify observers.
@@ -78,14 +98,17 @@ lifetimes:
   - **[MainMenuLevel.cs](MainMenuLevel.cs)** — hosts the [MainMenu](../MainMenu/README.md)
     UI (Continue — inactive without a save that loads — / New Game / Settings / Quit) and turns
     its intents into `ContinueGame()` / `StartNewGame()` / `OpenLevel(Quit)`; Settings shows the
-    [Settings](../Settings/README.md) screen over the menu.
+    [Settings](../Settings/README.md) screen over the menu. A Continue that fails (the file
+    stopped loading since the menu opened) refreshes the button, which goes inactive.
 - **Game screen** — created by `GameLevel.EnterGame()` after the states were loaded or
   reset, freed by `ReturnToMenu()`:
   - **[ExampleLevel.cs](ExampleLevel.cs)** — shows itself on `Main`, hosts the
     [Example](../Example/README.md) module's UI via its factory, and **listens to that UI**
     (`IExampleUIObserver`) to handle Save and Menu; Esc does the same as Menu. This is the
     UI → Level direction: the UI reports intent, the level decides. When the save on the way
-    out fails, it asks "Leave anyway?" (Exit without saving → `LeaveToMenu()` / Stay).
+    out fails, it warns "Recent progress will be lost." in a
+    [ConfirmDialog](../Common/UI/ConfirmDialog.cs) (Leave → `LeaveToMenu()` / Stay; Esc or a click
+    past the window stays too).
 
 Why the game screen is rebuilt: `SaveService.Load` / `NewGameService.Create` replace the
 state objects. A UI that subscribed in `_Ready` stays subscribed to the objects of *its*
@@ -164,10 +187,11 @@ GameLevel._Ready()       → applies window + language, creates the menu + quit 
 Continue / New Game      → Load() or NewGameService.Create(), build ExampleLevel, OpenLevel(Main)
         │
         ▼
-Esc / Menu               → save ok: OpenLevel(MainMenu), free ExampleLevel
-                           save failed: "Leave anyway?" → LeaveToMenu() or stay
+Esc / Menu               → save ok: OpenLevel(MainMenu), drop ExampleLevel
+                           save failed: "Recent progress will be lost." Leave → LeaveToMenu() / Stay
 Window close             → save (failure only logged)
 Menu Quit                → OpenLevel(Quit)
+Exit (any way)           → _ExitTree: release untaken loads, finalize dropped wrappers
         │
         ▼
 GameLevel.Notify(...)    → OnLevelOppened on every observer
